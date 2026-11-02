@@ -176,6 +176,25 @@ memória da placa. São até 6 modos e 10 horários.
   no roteador, nenhum horário dispara, e a página avisa. Um horário perdido com a placa desligada
   não é executado depois.
 
+## App Android
+
+`android/` é um app de uso pessoal, chamado **Ar**, que abre a página da placa em tela cheia, sem
+digitar endereço. O app procura ao mesmo tempo o último endereço que funcionou, a placa por mDNS
+(serviço `_http._tcp` com nome `acremote`, nas duas placas) e `192.168.4.1`, da rede própria. Com
+duas placas `acremote` na mesma rede, prefere a que já recebeu bytes do ar. Toda a interface
+continua vindo do firmware: mudanças na página não exigem gerar o app de novo.
+
+Para gerar o APK, use Python, JDK 17 ou mais novo e o Android SDK, sem Gradle:
+
+```
+sdkmanager "platforms;android-34" "build-tools;35.0.1"
+python android/build.py
+```
+
+O SDK é procurado em `ANDROID_HOME` ou em `D:\Android\Sdk`. O resultado é
+`android/build/ACRemote.apk`. A chave de assinatura é criada em `~/.android/acremote.jks`; com
+outra chave, o Android só instala depois de remover o app anterior.
+
 ## Testes no PC
 
 O decodificador não depende do Arduino:
