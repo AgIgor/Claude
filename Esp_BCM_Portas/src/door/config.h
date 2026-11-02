@@ -1,35 +1,37 @@
-// Mapa de pinos e tempos do MODULO DE PORTA (ESP32 DevKit / WROOM-32).
-// O mesmo firmware serve para as 4 portas: a posicao vem dos jumpers.
+// Mapa de pinos e tempos do MODULO DE PORTA (ESP32-C3 Super Mini).
+// O mesmo firmware serve para todas as portas: a posicao e definida na configuracao.
+// Toda saida aciona um rele via transistor: HIGH = bobina energizada, com pull-down de
+// 10k na entrada do transistor para o rele ficar solto durante o boot.
 #pragma once
+#include <WiFi.h>
 #include <stdint.h>
 
-constexpr int8_t PIN_PAIR = 0;  // botao BOOT da placa
-constexpr int8_t PIN_LED  = 2;
+constexpr int8_t PIN_PAIR = 9;  // botao BOOT da placa
+constexpr int8_t PIN_LED  = 8;  // LED azul da placa
+constexpr bool   LED_ACTIVE_LOW = true;
 
-// --- Codificacao da posicao (jumper ao GND = 1) ---
-//   CODE1 CODE0   posicao
-//   aberto aberto  DE  (dianteira esquerda)
-//   aberto GND     DD  (dianteira direita)
-//   GND    aberto  TE  (traseira esquerda)
-//   GND    GND     TD  (traseira direita)
-constexpr int8_t PIN_CODE0 = 32;
-constexpr int8_t PIN_CODE1 = 33;
+// Relatos de ESP-NOW instavel na potencia maxima desta placa. Se faltar alcance dentro
+// da porta, suba um degrau por vez e observe as retentativas no terminal da central.
+constexpr wifi_power_t RADIO_TX_POWER = WIFI_POWER_8_5dBm;
 
-// --- Pontes H: {A, B}. A=HIGH -> sentido "+", B=HIGH -> sentido "-" ---
-constexpr int8_t PIN_WINDOW[2] = {25, 26};  // + sobe   / - desce
-// Evite o GPIO 14 aqui: ele pode pulsar no boot, e a porta reinicia a cada religamento.
-constexpr int8_t PIN_LOCK[2]   = {27, 13};  // + trava  / - destrava
-// Somente portas dianteiras:
-constexpr int8_t PIN_MIR_V[2]  = {16, 17};  // + cima   / - baixo
-constexpr int8_t PIN_MIR_H[2]  = {18, 19};  // + direita/ - esquerda
-constexpr int8_t PIN_FOLD[2]   = {21, 22};  // + rebate / - abre
-constexpr int8_t PIN_LAMP      = 23;        // seta (MOSFET/rele), ativo em HIGH
+// Nao ligue reles em GPIO 2/8/9 (strapping). GPIO 21 transmite o log da ROM no boot:
+// serve so para a seta, onde um pulso rapido ao ligar nao causa dano.
+// --- Motores: {A, B}. A=HIGH -> sentido "+", B=HIGH -> sentido "-" ---
+constexpr int8_t PIN_WINDOW[2] = {5, 6};   // + sobe   / - desce
+constexpr int8_t PIN_LOCK[2]   = {7, 10};  // + trava  / - destrava
+
+// Somente dianteiras (nas traseiras, estas saidas podem ficar sem ligacao):
+constexpr int8_t PIN_MIR_COMMON = 3;
+constexpr int8_t PIN_MIR_V      = 4;
+constexpr int8_t PIN_MIR_H      = 20;
+constexpr int8_t PIN_FOLD[2]    = {0, 1};  // + rebate / - abre
+constexpr int8_t PIN_LAMP       = 21;      // seta, ativo em HIGH
 
 // --- Sensores de corrente opcionais (-1 = desativado) ---
-// Ex.: pino IS do BTS7960 com divisor, ou ACS712. Ajuste o limiar (0..4095) na bancada.
-constexpr int8_t PIN_WINDOW_SENSE = -1;     // sugestao: 36 (VP)
+// Ex.: ACS712 com divisor. Ajuste o limiar (0..4095) na bancada.
+constexpr int8_t PIN_WINDOW_SENSE = -1;     // sugestao: GPIO 2 (ADC1, ate cerca de 2,5 V)
 constexpr int    WINDOW_STALL_ADC = 2500;
-constexpr int8_t PIN_FOLD_SENSE   = -1;     // sugestao: 39 (VN)
+constexpr int8_t PIN_FOLD_SENSE   = -1;
 constexpr int    FOLD_STALL_ADC   = 2500;
 
 // --- Tempos ---
@@ -41,3 +43,4 @@ constexpr uint32_t PAIR_WINDOW_MS = 60000;
 constexpr uint32_t PAIR_HOLD_MS   = 3000;   // segurar PAIR 3 s  -> pareamento
 constexpr uint32_t RESET_HOLD_MS  = 10000;  // segurar PAIR 10 s -> esquece a central
 constexpr uint32_t LINK_LOST_MS   = 3500;   // sem mensagens da central -> LED pisca lento
+constexpr uint32_t IDENTIFY_MS    = 3000;   // LED rapido apos o teste da configuracao

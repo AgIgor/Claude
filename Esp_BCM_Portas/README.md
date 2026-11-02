@@ -1,8 +1,9 @@
 # Esp_BCM — módulo de carroceria sem fio (ESP32 + ESP-NOW)
 
-Protótipo de BCM automotivo: um ESP32 **central** lê os botões do painel e manda comandos
-sem fio para um ESP32 em **cada porta**. A porta executa a ação e responde com **ACK**.
-Os módulos são pareados com um botão, sem digitar endereço MAC.
+Protótipo de BCM automotivo: um ESP32 DevKit **central** lê os botões do painel e manda
+comandos sem fio para um ESP32-C3 Super Mini em **cada porta**. A porta executa a ação e
+responde com **ACK**. Cada módulo recebe sua posição por uma página web da central, e todas
+as saídas acionam relés automotivos de 5 pinos.
 
 | Porta | Vidro | Trava | Seta | Espelho (ajuste) | Rebatimento |
 |---|:-:|:-:|:-:|:-:|:-:|
@@ -17,8 +18,8 @@ lib/BcmLink/            código compartilhado
   BcmProtocol.h         formato do pacote, comandos, status
   BcmLink.*             ESP-NOW + fila RX + HMAC
   Button.h              debounce / tempo pressionado
-  Motor.h               ponte H com modo "segurar" e "pulso", tempo máx. e corrente
-src/central/            firmware da central  (config.h = pinos)
+  Motor.h               motor por relés com modo "segurar" e "pulso", tempo máx. e corrente
+src/central/            firmware da central  (config.h = pinos, web_page.h = configuração)
 src/door/               firmware da porta, igual nas 4 portas (config.h = pinos)
 ```
 
@@ -26,21 +27,11 @@ Gravação (PlatformIO):
 
 ```
 pio run -e central -t upload
-pio run -e door    -t upload      # repita em cada um dos 4 ESP32 de porta
+pio run -e door    -t upload      # repita em cada ESP32-C3 de porta
 pio device monitor                # 115200
 ```
 
-## Como cada porta sabe quem é
-
-Os 4 módulos de porta usam **o mesmo firmware**. A posição vem de 2 jumpers ao GND,
-como a "codificação por pino" dos chicotes de carro de verdade:
-
-| GPIO33 (CODE1) | GPIO32 (CODE0) | Posição |
-|---|---|---|
-| aberto | aberto | DE — dianteira esquerda |
-| aberto | GND | DD — dianteira direita |
-| GND | aberto | TE — traseira esquerda |
-| GND | GND | TD — traseira direita |
+Se o C3 não aparecer na USB, segure BOOT, aperte RESET e solte BOOT.
 
 ## Usar só algumas portas (ex.: só as traseiras)
 
@@ -50,42 +41,50 @@ Em `src/central/config.h`:
 constexpr bool DOOR_INSTALLED[4] = {false, false, true, true};  // DE, DD, TE, TD
 ```
 
-Grave a central de novo. As portas usam o firmware de sempre, com os jumpers de TE e TD.
-Com essa opção:
+Grave a central de novo. As portas usam o firmware de sempre. Com essa opção:
 
 - os botões das portas desativadas não são lidos e os pinos ficam livres para outro uso;
 - sem dianteiras, seta, pisca-alerta, espelho e rebatimento também ficam desligados,
   e os GPIO 34–39 dispensam os resistores de pull-up;
-- a central recusa pareamento de uma posição desativada e avisa no serial (jumper errado);
-- o pareamento termina sozinho quando as portas instaladas estiverem pareadas;
+- as posições desativadas não aparecem na configuração;
 - trava/destrava continua indo para todas as portas instaladas.
 
 Para montar só as traseiras na central, ligue apenas PAIR, LED, vidros TE (18/19),
 vidros TD (21/22), trava (23) e destrava (25).
 
-## Pareamento (sem saber endereços)
+## Configuração das portas
 
-1. **Central**: segure o botão **BOOT (PAIR)** por 3 s e solte. O LED pisca rápido e ela
-   fica 60 s em modo pareamento, anunciando-se por broadcast.
-2. **Porta**: um módulo novo já entra em pareamento sozinho ao ligar. Se já estiver
-   pareado, segure o BOOT dele por 3 s.
-3. A porta responde "sou a DD", a central grava o MAC dela nesta posição e devolve o ID da
-   rede + a chave. O LED da porta fica **aceso fixo** e o terminal da central mostra `[DD] PAREADA`.
-4. Repita para as outras portas dentro dos 60 s (ou todas ao mesmo tempo). Com todas as instaladas pareadas,
-   a central sai do modo sozinha.
+Os módulos de porta usam **o mesmo firmware** e guardam a posição na flash.
 
-Trocar um módulo é só parear o novo: ele substitui o anterior naquela posição.
-O pareamento fica salvo na flash (NVS) e sobrevive a desligar a energia.
+1. **Central**: segure o botão **BOOT (PAIR)** por 3 s e solte (ou envie `parear`). Ela abre
+   a rede Wi-Fi `BCM-XXXX`, com a senha mostrada no terminal serial. Anote essa senha: ela
+   é gerada uma vez por central e só aparece ali.
+2. Conecte o celular nessa rede. A página abre sozinha ou em `http://192.168.4.1`.
+3. Cada módulo novo aparece com um número, e o LED dele pisca essa mesma quantidade de vezes.
+4. Escolha a posição de cada módulo e toque em **Definir**. A central envia posição, ID da
+   rede e chave, e o LED da porta fica **aceso fixo**.
+5. **Testar** pulsa a trava da porta, sem mudar o estado, e pisca o LED rápido. Use isso com o
+   módulo já montado, quando o LED fica escondido.
+6. Toque em **Concluir**. A configuração também fecha após 10 min sem alterações.
+
+**Remover** faz a porta esquecer a central e voltar à lista, sem abrir o forro. Para trocar
+a posição de um módulo, remova e defina de novo. Para trocar um módulo com defeito, remova
+o antigo e defina o novo. Se a porta estiver desligada ao remover, ela mantém a rede antiga
+até alguém segurar o BOOT dela por 10 s.
+
+Pelo terminal, o mesmo processo usa `parear`, `status`, `definir 1 te`, `testar te`,
+`remover te` e `fim`.
 
 | Botão PAIR | Central | Porta |
 |---|---|---|
 | clique | imprime status | imprime status |
-| 3 s | liga/desliga o modo pareamento | procura a central por 60 s |
+| 3 s | abre/fecha a configuração | procura a central por 60 s |
 | 10 s (LED fica aceso fixo) | **apaga todas as portas** e cria rede/chave nova | esquece a central |
 
 **LED da central:** fixo = todas as portas online · pisca lento = alguma offline ·
-pisca rápido = pareando · piscada curta a cada 2 s = nada pareado.
-**LED da porta:** fixo = falando com a central · lento = sem sinal · rápido = pareando.
+pisca rápido = configurando · piscada curta a cada 2 s = nada definido.
+**LED da porta:** fixo = falando com a central · lento = sem sinal · rápido = aguardando a
+central · N piscadas e pausa = módulo número N na lista.
 
 ## Ligações da central (entradas ativas em nível baixo: botão para o GND)
 
@@ -110,23 +109,41 @@ livre na bobina e pull-down de 10 kΩ no gate. Assim o relé também abre se a c
 Ignição: isole o 12 V com optoacoplador ou transistor; ignição ligada coloca o GPIO 15 em GND.
 Sem esse sinal, use `PIN_IGNITION = -1`, mas aí o desligamento depende só da inatividade.
 
-## Ligações da porta
+## Ligações da porta (ESP32-C3 Super Mini)
 
-| Função | GPIO | Driver sugerido |
+| Função | GPIO | Relés |
 |---|---|---|
-| Vidro (A=sobe, B=desce) | 25 / 26 | BTS7960 (motor de vidro puxa 5–15 A, pico > 20 A) |
-| Trava (A=trava, B=destrava) | 27 / 13 | BTS7960, DRV8871 ou 2 relés |
-| Espelho vertical (A=cima, B=baixo) | 16 / 17 | DRV8871 / L298N |
-| Espelho horizontal (A=dir., B=esq.) | 18 / 19 | DRV8871 / L298N |
-| Rebatimento (A=rebate, B=abre) | 21 / 22 | DRV8871 / BTS7960 |
-| Seta (ativo HIGH) | 23 | MOSFET lógico (IRLZ44N) ou relé |
-| Sensor de corrente do vidro (opcional) | 36 | pino IS do BTS7960 / ACS712 |
-| Sensor de corrente do rebatimento (opcional) | 39 | idem |
-| Jumpers de posição | 32 / 33 | para o GND |
+| Vidro (A=sobe, B=desce) | 5 / 6 | 2 |
+| Trava (A=trava, B=destrava) | 7 / 10 | 2 |
+| Espelho: comum / vertical / horizontal (só dianteiras) | 3 / 4 / 20 | 3 |
+| Rebatimento (A=rebate, B=abre) (só dianteiras) | 0 / 1 | 2 |
+| Seta (só dianteiras) | 21 | 1 |
+| Sensor de corrente do vidro (opcional) | 2 | ACS712 com divisor |
+| PAIR (BOOT) / LED | 9 / 8 | na própria placa; LED ativo em nível baixo |
 
-BTS7960: ligue R_EN e L_EN em 5 V, RPWM = pino A, LPWM = pino B.
-Espelhos de carro costumam ter 3 fios com um comum entre os dois motores. Neste protótipo
-cada motor usa uma ponte H própria; para usar o comum, troque `mirV/mirH` por meia-pontes.
+Não ligue relés nos GPIO 2, 8 ou 9 (strapping). O GPIO 21 transmite o log da ROM no boot, então
+a seta pode dar um pulso rápido ao ligar. O ADC do C3 lê até cerca de 2,5 V: recalibre
+`WINDOW_STALL_ADC` ao ligar o sensor. Com o sensor no GPIO 2, ele não pode puxar o pino para
+baixo durante a gravação.
+
+**Acionamento:** o C3 não aciona a bobina direto. Use transistor ou MOSFET por relé, com diodo
+de roda livre e pull-down de 10 kΩ na entrada, para o relé ficar solto durante o boot.
+GPIO em HIGH energiza a bobina.
+
+**Motor de 2 fios (vidro, trava, rebatimento):** um relé em cada terminal do motor. Pino 30 no
+motor, 87 no +12 V e 87a no GND. Em repouso, os dois terminais ficam em GND.
+
+**Espelho de 3 fios:** um relé para cada fio (comum, vertical e horizontal), ligado do mesmo jeito.
+
+| Movimento | Comum | Vertical | Horizontal |
+|---|:-:|:-:|:-:|
+| Parado | GND | GND | GND |
+| Cima | GND | +12 V | GND |
+| Baixo | +12 V | GND | +12 V |
+| Direita | GND | GND | +12 V |
+| Esquerda | +12 V | +12 V | GND |
+
+O eixo parado sempre fica no mesmo nível do comum, senão ele gira junto.
 
 ## Comportamento
 
@@ -162,7 +179,7 @@ A central fica ligada direto no 12 V e controla o 12 V das portas por um relé.
 - **Desligar:** após `DOOR_OFF_IDLE_MS` (5 min) sem atividade, a central envia `CMD_SLEEP`.
   Cada porta grava o contador anti-replay e responde. Depois disso, ou ao esgotar as
   tentativas, a central abre o relé, desliga o rádio e entra em light sleep.
-- **Fica acordada com:** ignição ligada, pisca-alerta, seta, pareamento, qualquer botão
+- **Fica acordada com:** ignição ligada, pisca-alerta, seta, configuração, qualquer botão
   pressionado ou vidro/espelho em movimento.
 - **Acordar:** qualquer botão, a ignição ou o terminal serial. A central fecha o relé, envia
   ping a cada 50 ms e guarda os comandos até cada porta responder (até 2 s). O comando que
@@ -170,7 +187,6 @@ A central fica ligada direto no 12 V e controla o 12 V das portas por um relé.
 - O seletor do espelho não acorda a central, porque fica fechado na posição "direito".
 
 Use um relé automotivo dimensionado pela soma medida dos motores e um fusível por porta.
-Mantenha pull-down nas entradas das pontes H: elas flutuam durante o boot da porta.
 O terminal aceita `dormir` para testar sem esperar os 5 min.
 
 ## Testar sem montar os botões
@@ -178,7 +194,8 @@ O terminal aceita `dormir` para testar sem esperar os 5 min.
 No monitor serial da central (115200, fim de linha LF):
 
 ```
-status                     parear / reset
+status                     parear / fim / reset
+definir 1 te               testar te               remover te
 travar                     destravar
 vidro dd sobe 3000         vidro te desce          vidro de para
 seta e   seta d   seta off alerta
@@ -198,7 +215,7 @@ dormir
 
 Limitações do protótipo (resolver antes de ir para um carro):
 
-- A chave vai em texto puro durante os 60 s de pareamento. Em produção, use troca de chaves
+- A chave vai em texto puro quando uma posição é definida. Em produção, use troca de chaves
   ECDH (mbedTLS já vem no ESP32) ou pareamento por cabo/NFC.
 - Não existe antiesmagamento de verdade: o vidro só para por corrente se o sensor estiver
   ligado e calibrado. Subida automática ("one-touch") **só** com antiesmagamento.

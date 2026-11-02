@@ -1,7 +1,7 @@
 // ============================================================================
 //  Esp_BCM - MODULO DE PORTA
 //  Recebe comandos da central, executa e responde com ACK.
-//  O mesmo firmware serve nas 4 portas; a posicao vem dos jumpers CODE0/CODE1.
+//  O mesmo firmware serve nas 4 portas; a posicao e definida na central e gravada aqui.
 //  Portas traseiras: vidro + trava.  Dianteiras: + seta, espelho e rebatimento.
 // ============================================================================
 #include <Arduino.h>
@@ -25,12 +25,11 @@ static Button btnPair(PIN_PAIR);
 
 static Motor window(PIN_WINDOW[0], PIN_WINDOW[1], PIN_WINDOW_SENSE, WINDOW_STALL_ADC);
 static Motor lockMotor(PIN_LOCK[0], PIN_LOCK[1]);
-static Motor mirV(PIN_MIR_V[0], PIN_MIR_V[1]);
-static Motor mirH(PIN_MIR_H[0], PIN_MIR_H[1]);
+static MirrorRelays mirror(PIN_MIR_COMMON, PIN_MIR_V, PIN_MIR_H);
 static Motor fold(PIN_FOLD[0], PIN_FOLD[1], PIN_FOLD_SENSE, FOLD_STALL_ADC);
 
-static uint8_t myRole = ROLE_FL;
-static bool front = true;
+static uint8_t myRole = ROLE_NONE;
+static bool front = false;
 
 static bool paired = false;
 static uint8_t centralMac[6];
@@ -43,6 +42,8 @@ static bool pairing = false;
 static uint32_t pairingUntil = 0;  // 0 = sem prazo (modulo ainda nao pareado)
 static uint32_t lastRequest = 0;
 static uint8_t requestedMac[6];
+static uint8_t blinkIndex = 0;  // numero recebido da central na configuracao
+static uint32_t blinkIndexAt = 0, identifyUntil = 0, forgetAt = 0;
 
 static bool locked = false, folded = false, lampOn = false;
 static uint32_t lampAt = 0;
@@ -52,12 +53,9 @@ struct ActionRef { uint16_t reqId; uint8_t arg; };
 static ActionRef windowRef, lockRef, foldRef;
 
 // ---------------------------------------------------------------------------
-static uint8_t readRole() {
-  pinMode(PIN_CODE0, INPUT_PULLUP);
-  pinMode(PIN_CODE1, INPUT_PULLUP);
-  delay(5);
-  uint8_t code = (digitalRead(PIN_CODE1) == LOW) << 1 | (digitalRead(PIN_CODE0) == LOW);
-  return code;  // 0=DE 1=DD 2=TE 3=TD (mesma ordem de bcm::Role)
+static void setRole(uint8_t role) {
+  myRole = role;
+  front = isFront(role);
 }
 
 static void loadConfig() {
@@ -65,14 +63,15 @@ static void loadConfig() {
   locked = prefs.getBool("locked", false);
   folded = prefs.getBool("folded", false);
   if (!prefs.isKey("cmac") || !prefs.isKey("key")) return;
+  uint8_t role = prefs.getUChar("role", ROLE_NONE);
+  if (role >= ROLE_COUNT) return;
 
   prefs.getBytes("cmac", centralMac, 6);
   prefs.getBytes("key", netKey, kKeyLen);
   netId = prefs.getUInt("netid", 0);
   lastCounter = savedCounter = prefs.getUInt("ctr", 0);
-  paired = prefs.getUChar("role", 0xFF) == myRole;
-  if (!paired)
-    Serial.println("! Posicao (jumpers) diferente da usada no pareamento - pareie novamente");
+  setRole(role);
+  paired = true;
 }
 
 static void saveCounter() {
@@ -86,7 +85,7 @@ static uint8_t stateBits() {
   if (folded) s |= STATE_FOLDED;
   if (window.running()) s |= STATE_WINDOW_MOVING;
   if (lampOn) s |= STATE_LAMP_ON;
-  if (mirV.running() || mirH.running()) s |= STATE_MIRROR_MOVING;
+  if (mirror.running()) s |= STATE_MIRROR_MOVING;
   return s;
 }
 
@@ -123,6 +122,7 @@ static void startPairing(bool indefinite) {
 static void forgetCentral() {
   if (paired) radio.removePeer(centralMac);
   paired = false;
+  setRole(ROLE_NONE);
   prefs.remove("cmac");
   prefs.remove("key");
   prefs.remove("netid");
@@ -145,9 +145,18 @@ static void onBeacon(const RxFrame& f) {
   radio.send(f.mac, p, nullptr);
 }
 
+static void onIndex(const RxFrame& f) {
+  if (!pairing || !macEqual(f.mac, requestedMac)) return;
+  blinkIndex = f.pkt.arg;
+  blinkIndexAt = millis();
+}
+
 static void onAccept(const RxFrame& f) {
-  if (!pairing || f.pkt.role != myRole || !macEqual(f.mac, requestedMac)) return;
+  if (!pairing || f.pkt.role >= ROLE_COUNT || !macEqual(f.mac, requestedMac)) return;
   if (paired && !macEqual(centralMac, f.mac)) radio.removePeer(centralMac);
+
+  setRole(f.pkt.role);
+  blinkIndex = 0;
 
   memcpy(centralMac, f.mac, 6);
   netId = f.pkt.netId;
@@ -199,19 +208,11 @@ static uint8_t execute(const Packet& p) {
       setLamp(p.arg != 0);
       return ST_OK;
 
-    case CMD_MIRROR: {
+    case CMD_MIRROR:
       if (!front) return ST_UNSUPPORTED;
-      bool ok = true;
-      switch (p.arg) {
-        case MOVE_STOP: mirV.stop(); mirH.stop(); break;
-        case MOVE_UP:    mirH.stop(); ok = mirV.runHold(+1, MIRROR_MAX_MS, kHoldTimeoutMs); break;
-        case MOVE_DOWN:  mirH.stop(); ok = mirV.runHold(-1, MIRROR_MAX_MS, kHoldTimeoutMs); break;
-        case MOVE_RIGHT: mirV.stop(); ok = mirH.runHold(+1, MIRROR_MAX_MS, kHoldTimeoutMs); break;
-        case MOVE_LEFT:  mirV.stop(); ok = mirH.runHold(-1, MIRROR_MAX_MS, kHoldTimeoutMs); break;
-        default: return ST_BAD_ARG;
-      }
-      return ok ? ST_OK : ST_ALREADY;
-    }
+      if (p.arg == MOVE_STOP) { mirror.stop(); return ST_OK; }
+      if (p.arg > MOVE_RIGHT) return ST_BAD_ARG;
+      return mirror.runHold(p.arg, MIRROR_MAX_MS, kHoldTimeoutMs) ? ST_OK : ST_ALREADY;
 
     case CMD_FOLD: {
       if (!front) return ST_UNSUPPORTED;
@@ -227,6 +228,17 @@ static uint8_t execute(const Packet& p) {
 
     case CMD_SLEEP:
       saveCounter();  // sem isto, o reboot volta a um contador antigo e reabre o replay
+      return ST_OK;
+
+    case CMD_IDENTIFY:
+      // Repete o ultimo sentido: da para ouvir a trava sem mudar o estado da porta.
+      lockMotor.runTimed(locked ? 1 : -1, LOCK_PULSE_MS);
+      lockRef = {p.reqId, static_cast<uint8_t>(locked ? LOCK_LOCK : LOCK_UNLOCK)};
+      identifyUntil = millis() + IDENTIFY_MS;
+      return ST_OK;
+
+    case CMD_UNPAIR:
+      forgetAt = millis() + 100;  // da tempo do ACK sair antes de remover o peer
       return ST_OK;
 
     default:
@@ -252,6 +264,7 @@ static void onCommand(const RxFrame& f) {
 static void handleFrame(const RxFrame& f) {
   switch (f.pkt.type) {
     case MSG_PAIR_BEACON: onBeacon(f); break;
+    case MSG_PAIR_INDEX: onIndex(f); break;
     case MSG_PAIR_ACCEPT: onAccept(f); break;
     case MSG_COMMAND: onCommand(f); break;
     default: break;
@@ -276,9 +289,7 @@ static void serviceActuators() {
 
   if ((e = lockMotor.update()) != Motor::END_NONE) report(e, CMD_LOCK, lockRef);
 
-  if (!front) return;
-  mirV.update();
-  mirH.update();
+  mirror.update();
   if ((e = fold.update()) != Motor::END_NONE) report(e, CMD_FOLD, foldRef, true);
   if (lampOn && millis() - lampAt > kLampTimeoutMs) setLamp(false);  // central sumiu
 }
@@ -298,36 +309,39 @@ static void updateLed() {
   uint32_t now = millis();
   uint32_t held = btnPair.heldMs();
   bool on;
+  if (blinkIndex && now - blinkIndexAt > 3000) blinkIndex = 0;  // central saiu da configuracao
   if (held >= RESET_HOLD_MS) on = true;
   else if (held >= PAIR_HOLD_MS) on = (now / 50) % 2;
+  else if ((int32_t)(now - identifyUntil) < 0) on = (now / 60) % 2;
+  else if (pairing && blinkIndex) {  // N piscadas e uma pausa
+    uint32_t pos = now % (blinkIndex * 400UL + 1500);
+    on = pos < blinkIndex * 400UL && pos % 400 < 200;
+  }
   else if (pairing) on = (now / 100) % 2;
   else if (now - lastRx < LINK_LOST_MS) on = true;  // pareado e falando com a central
   else on = (now / 500) % 2;                         // pareado, mas sem sinal
-  digitalWrite(PIN_LED, on);
+  digitalWrite(PIN_LED, on != LED_ACTIVE_LOW);
 }
 
 // ---------------------------------------------------------------------------
 void setup() {
   Serial.begin(115200);
-  myRole = readRole();
-  front = isFront(myRole);
+  Serial.setTxTimeoutMs(0);  // sem USB conectada, os prints nao podem atrasar o loop()
 
   pinMode(PIN_LED, OUTPUT);
   btnPair.begin();
   window.begin();
   lockMotor.begin();
-  if (front) {
-    mirV.begin();
-    mirH.begin();
-    fold.begin();
-    pinMode(PIN_LAMP, OUTPUT);
-    setLamp(false);
-  }
+  mirror.begin();
+  fold.begin();
+  pinMode(PIN_LAMP, OUTPUT);
+  setLamp(false);
 
   if (!radio.begin()) {
     Serial.println("Falha ao iniciar ESP-NOW");
     while (true) delay(1000);
   }
+  WiFi.setTxPower(RADIO_TX_POWER);
   txCounter = esp_random();
   loadConfig();
 
@@ -347,6 +361,10 @@ void loop() {
   btnPair.update();
 
   handlePairButton();
+  if (forgetAt && (int32_t)(millis() - forgetAt) >= 0) {
+    forgetAt = 0;
+    forgetCentral();
+  }
   if (pairing && pairingUntil && (int32_t)(millis() - pairingUntil) >= 0) {
     pairing = false;
     Serial.println(">> Tempo de pareamento esgotado");

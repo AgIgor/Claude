@@ -4,7 +4,10 @@
 //  Cada comando confiavel e reenviado ate a porta responder com ACK.
 // ============================================================================
 #include <Arduino.h>
+#include <DNSServer.h>
 #include <Preferences.h>
+#include <WebServer.h>
+#include <WiFi.h>
 #include <driver/gpio.h>
 #include <driver/uart.h>
 #include <esp_sleep.h>
@@ -17,6 +20,7 @@
 #include <BcmLink.h>
 #include <Button.h>
 #include "config.h"
+#include "web_page.h"
 
 using namespace bcm;
 
@@ -52,6 +56,12 @@ struct Deferred {  // comando aguardando a porta terminar o boot
   uint8_t door, cmd, arg;
 };
 
+struct Candidate {  // modulo disponivel; o numero (posicao + 1) e o que o LED pisca
+  bool used;
+  uint8_t mac[6];
+  uint32_t lastSeen;
+};
+
 struct VirtualHold {  // "aperto de botao" simulado pelo terminal serial
   uint8_t dir = MOVE_STOP;
   uint32_t until = 0;
@@ -77,6 +87,10 @@ static uint32_t powerOnAt = 0, lastActivity = 0, lastBootPing = 0;
 
 static bool pairing = false;
 static uint32_t pairingUntil = 0, lastBeacon = 0, lastPing = 0;
+static Candidate cands[8];
+static WebServer web(80);
+static DNSServer dns;
+static char apSsid[16], apPass[11];
 
 static uint8_t winLast[ROLE_COUNT] = {};
 static uint32_t winTx[ROLE_COUNT] = {};
@@ -153,6 +167,15 @@ static void loadConfig() {
   txCounter = prefs.getUInt("ctr", 1);
   counterReserved = txCounter + kCounterBlock;
   prefs.putUInt("ctr", counterReserved);
+
+  // Senha propria desta central, sem caracteres faceis de confundir.
+  if (prefs.isKey("appass")) prefs.getString("appass", apPass, sizeof(apPass));
+  if (strlen(apPass) != 10) {
+    static const char alphabet[] = "abcdefghjkmnpqrstuvwxyz23456789";
+    for (uint8_t i = 0; i < 10; i++) apPass[i] = alphabet[esp_random() % (sizeof(alphabet) - 1)];
+    apPass[10] = 0;
+    prefs.putString("appass", apPass);
+  }
 }
 
 static uint32_t nextCounter() {
@@ -257,6 +280,7 @@ static void processRetries() {
       Serial.printf("[%s] %s %s -> SEM RESPOSTA (%u tentativas)\n", roleName(e.door),
                     cmdName(e.cmd), argName(e.cmd, e.arg), e.tries);
       e.used = false;
+      if (e.cmd == CMD_UNPAIR) forgetDoor(e.door);
       continue;
     }
     e.tries++;
@@ -274,49 +298,46 @@ static int doorByMac(const uint8_t mac[6]) {
   return -1;
 }
 
-static void onPairRequest(const RxFrame& f) {
-  if (!pairing) return;
-  uint8_t r = f.pkt.role;
-  if (r >= ROLE_COUNT) return;
-  if (!DOOR_INSTALLED[r]) {
-    static uint32_t lastWarn = 0;
-    if (millis() - lastWarn > 2000) {
-      lastWarn = millis();
-      Serial.printf("! Modulo %s pediu pareamento, mas essa porta esta desativada em "
-                    "DOOR_INSTALLED (confira os jumpers)\n", roleName(r));
-    }
-    return;
-  }
-
-  // O mesmo modulo estava em outra posicao (jumpers trocados)? Libera a antiga.
-  for (uint8_t d = 0; d < ROLE_COUNT; d++)
-    if (d != r && doors[d].paired && macEqual(doors[d].mac, f.mac)) forgetDoor(d);
-
-  if (!doors[r].paired || !macEqual(doors[r].mac, f.mac)) {
-    forgetDoor(r);  // substitui o modulo antigo desta posicao
-    memcpy(doors[r].mac, f.mac, 6);
-    doors[r].paired = true;
-    char k[8];
-    macKey(r, k);
-    prefs.putBytes(k, f.mac, 6);
-    Serial.printf("[%s] PAREADA  mac=%s\n", roleName(r), macToString(f.mac).c_str());
-  }
-  radio.addPeer(f.mac);
-
+static void sendAccept(uint8_t d) {
+  radio.addPeer(doors[d].mac);
   Packet a = {};
   a.type = MSG_PAIR_ACCEPT;
   a.netId = netId;
   a.counter = nextCounter();
-  a.role = r;
+  a.role = d;
   memcpy(a.payload, netKey, kKeyLen);
-  radio.send(f.mac, a, nullptr);
+  radio.send(doors[d].mac, a, nullptr);
+}
 
-  bool all = true;
-  for (uint8_t d = 0; d < ROLE_COUNT; d++) all &= doors[d].paired || !DOOR_INSTALLED[d];
-  if (all && pairingUntil - millis() > 3000) {
-    Serial.println("Todas as portas pareadas - encerrando pareamento em 3 s");
-    pairingUntil = millis() + 3000;  // da tempo da porta receber o ACCEPT
+static Candidate* candidateFor(const uint8_t mac[6]) {
+  Candidate* slot = nullptr;
+  for (auto& c : cands) {
+    if (c.used && macEqual(c.mac, mac)) return &c;
+    if (!c.used && !slot) slot = &c;
   }
+  if (!slot) return nullptr;
+  slot->used = true;
+  memcpy(slot->mac, mac, 6);
+  Serial.printf("Modulo #%u disponivel  mac=%s\n", (unsigned)(slot - cands + 1),
+                macToString(mac).c_str());
+  return slot;
+}
+
+static void onPairRequest(const RxFrame& f) {
+  if (!pairing) return;
+  // Modulo ja definido que nao recebeu o ACCEPT (ou voltou a procurar a central).
+  int d = doorByMac(f.mac);
+  if (d >= 0) { sendAccept(d); return; }
+
+  Candidate* c = candidateFor(f.mac);
+  if (!c) return;
+  c->lastSeen = millis();
+  radio.addPeer(f.mac);
+  Packet a = {};
+  a.type = MSG_PAIR_INDEX;
+  a.netId = netId;
+  a.arg = c - cands + 1;
+  radio.send(f.mac, a, nullptr);
 }
 
 static void onAck(uint8_t d, const Packet& p) {
@@ -327,6 +348,7 @@ static void onAck(uint8_t d, const Packet& p) {
                     statusName(p.status));
       if (e.tries > 1) Serial.printf(" (tentativa %u)", e.tries);
       Serial.println();
+      if (e.cmd == CMD_UNPAIR) forgetDoor(d);
       return;
     }
   }
@@ -355,8 +377,8 @@ static void handleFrame(const RxFrame& f) {
 // Status / pareamento
 // ---------------------------------------------------------------------------
 static void printStatus() {
-  Serial.printf("\n--- Rede %08lX | pareamento: %s ---\n", (unsigned long)netId,
-                pairing ? "ATIVO" : "inativo");
+  Serial.printf("\n--- Rede %08lX | configuracao: %s ---\n", (unsigned long)netId,
+                pairing ? "ATIVA" : "inativa");
   for (uint8_t d = 0; d < ROLE_COUNT; d++) {
     const DoorSlot& s = doors[d];
     if (!DOOR_INSTALLED[d]) { Serial.printf("  %s: nao instalada\n", roleName(d)); continue; }
@@ -367,23 +389,128 @@ static void printStatus() {
                   s.state & STATE_WINDOW_MOVING ? "vidro-movendo " : "",
                   s.state & STATE_LAMP_ON ? "seta-acesa" : "");
   }
+  for (auto& c : cands)
+    if (c.used) Serial.printf("  #%u: %s  disponivel\n", (unsigned)(&c - cands + 1),
+                              macToString(c.mac).c_str());
   Serial.println();
 }
 
 static void startPairing() {
+  if (pairing) return;
   pairing = true;
   pairingUntil = millis() + PAIR_WINDOW_MS;
-  Serial.printf(">> MODO PAREAMENTO por %lu s: segure o botao PAIR de cada porta por 3 s\n",
-                (unsigned long)(PAIR_WINDOW_MS / 1000));
+  snprintf(apSsid, sizeof(apSsid), "BCM-%04lX", (unsigned long)(netId & 0xFFFF));
+  WiFi.softAP(apSsid, apPass, kChannel);  // mesmo canal do ESP-NOW
+  dns.start(53, "*", WiFi.softAPIP());    // portal cativo: qualquer endereco abre a pagina
+  web.begin();
+  Serial.printf(">> CONFIGURACAO: conecte na rede %s, senha %s, e abra http://%s\n", apSsid,
+                apPass, WiFi.softAPIP().toString().c_str());
 }
 
 static void stopPairing() {
   pairing = false;
-  Serial.println(">> Pareamento encerrado");
+  web.stop();
+  dns.stop();
+  WiFi.softAPdisconnect(true);
+  for (auto& c : cands) {
+    if (c.used && doorByMac(c.mac) < 0) radio.removePeer(c.mac);
+    c.used = false;
+  }
+  Serial.println(">> Configuracao encerrada");
   printStatus();
 }
 
+// Devolve nullptr se deu certo, ou o motivo da recusa.
+static const char* assignDoor(uint8_t number, uint8_t role) {
+  if (!pairing) return "Configuracao inativa";
+  if (number < 1 || number > 8 || !cands[number - 1].used) return "Modulo nao encontrado";
+  if (role >= ROLE_COUNT || !DOOR_INSTALLED[role]) return "Posicao invalida";
+  if (doors[role].paired) return "Posicao ja definida: remova o modulo atual antes";
+
+  Candidate& c = cands[number - 1];
+  memcpy(doors[role].mac, c.mac, 6);
+  doors[role].paired = true;
+  char k[8];
+  macKey(role, k);
+  prefs.putBytes(k, c.mac, 6);
+  c.used = false;
+  sendAccept(role);
+  Serial.printf("[%s] DEFINIDA  mac=%s\n", roleName(role), macToString(doors[role].mac).c_str());
+  pairingUntil = millis() + PAIR_WINDOW_MS;
+  return nullptr;
+}
+
+static const char* testDoor(int role) {
+  if (role < 0 || role >= ROLE_COUNT || !doors[role].paired) return "Porta nao definida";
+  sendCommand(role, CMD_IDENTIFY, 0, RELIABLE);
+  pairingUntil = millis() + PAIR_WINDOW_MS;
+  return nullptr;
+}
+
+// A central so esquece a porta depois do ACK: se a porta estiver desligada, ela
+// continua com a rede antiga ate alguem segurar o BOOT dela por 10 s.
+static const char* removeDoor(int role) {
+  if (!pairing) return "Configuracao inativa";
+  if (role < 0 || role >= ROLE_COUNT || !doors[role].paired) return "Porta nao definida";
+  sendCommand(role, CMD_UNPAIR, 0, RELIABLE);
+  pairingUntil = millis() + PAIR_WINDOW_MS;
+  return nullptr;
+}
+
+static String stateJson() {
+  String j = "{\"left\":";
+  j += (int32_t)(pairingUntil - millis()) / 1000;
+  j += ",\"doors\":[";
+  for (uint8_t d = 0; d < ROLE_COUNT; d++) {
+    const DoorSlot& s = doors[d];
+    if (d) j += ',';
+    j += "{\"role\":" + String(d) + ",\"name\":\"" + roleName(d) + "\",\"installed\":";
+    j += DOOR_INSTALLED[d] ? "true" : "false";
+    j += ",\"paired\":";
+    j += s.paired ? "true" : "false";
+    j += ",\"online\":";
+    j += s.online ? "true" : "false";
+    j += ",\"mac\":\"" + macToString(s.mac) + "\"}";
+  }
+  j += "],\"cands\":[";
+  bool first = true;
+  for (auto& c : cands) {
+    if (!c.used) continue;
+    if (!first) j += ',';
+    first = false;
+    j += "{\"n\":" + String((unsigned)(&c - cands + 1)) + ",\"mac\":\"" + macToString(c.mac) + "\"}";
+  }
+  j += "]}";
+  return j;
+}
+
+static void reply(const char* error) {
+  if (error) web.send(400, "text/plain", error);
+  else web.send(200, "text/plain", "ok");
+}
+
+static void setupWeb() {
+  web.on("/", HTTP_GET, [] { web.send_P(200, "text/html", kConfigPage); });
+  web.on("/api/state", HTTP_GET, [] { web.send(200, "application/json", stateJson()); });
+  web.on("/api/assign", HTTP_POST, [] { reply(assignDoor(web.arg("n").toInt(), web.arg("role").toInt())); });
+  web.on("/api/test", HTTP_POST, [] { reply(testDoor(web.arg("role").toInt())); });
+  web.on("/api/remove", HTTP_POST, [] { reply(removeDoor(web.arg("role").toInt())); });
+  web.on("/api/finish", HTTP_POST, [] {
+    reply(nullptr);
+    pairingUntil = millis();  // encerra no proximo loop, depois de a resposta sair
+  });
+  web.onNotFound([] {
+    web.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/");
+    web.send(302, "text/plain", "");
+  });
+}
+
 static void factoryReset() {
+  // Avisa as portas com a chave antiga: elas voltam a ficar disponiveis sem abrir o forro.
+  for (uint8_t i = 0; i < 3; i++) {
+    for (uint8_t d = 0; d < ROLE_COUNT; d++) sendCommand(d, CMD_UNPAIR, 0, FIRE_AND_FORGET);
+    delay(30);
+  }
   for (uint8_t d = 0; d < ROLE_COUNT; d++) forgetDoor(d);
   newNetwork();
   Serial.printf(">> Pareamentos apagados. Nova rede %08lX - pareie as portas novamente.\n",
@@ -399,7 +526,15 @@ static void handlePairing() {
     else printStatus();
   }
   if (!pairing) return;
+  dns.processNextRequest();
+  web.handleClient();
   if ((int32_t)(now - pairingUntil) >= 0) { stopPairing(); return; }
+  for (auto& c : cands) {
+    if (c.used && now - c.lastSeen > CANDIDATE_TTL_MS) {
+      radio.removePeer(c.mac);
+      c.used = false;
+    }
+  }
   if (now - lastBeacon >= 250) {
     lastBeacon = now;
     Packet b = {};
@@ -646,7 +781,9 @@ static void servicePower() {
 static void printHelp() {
   Serial.println(
       "Comandos (Serial 115200, fim de linha LF):\n"
-      "  parear | reset | status\n"
+      "  parear | fim | reset | status\n"
+      "  definir <numero do modulo> <de|dd|te|td>\n"
+      "  testar <de|dd|te|td> | remover <de|dd|te|td>\n"
       "  travar | destravar\n"
       "  vidro <de|dd|te|td> <sobe|desce|para> [ms=2000]\n"
       "  seta <e|d|off>  |  alerta\n"
@@ -667,6 +804,8 @@ static int parseDoor(const char* s) {
 
 static uint32_t parseMs(const char* s, uint32_t def) { return s ? strtoul(s, nullptr, 10) : def; }
 
+static void printResult(const char* error) { Serial.println(error ? error : "ok"); }
+
 static void runCommand(char* line) {
   for (char* c = line; *c; c++) *c = tolower(*c);
   char* a0 = strtok(line, " ");
@@ -677,6 +816,10 @@ static void runCommand(char* line) {
   String cmd = a0;
 
   if (cmd == "parear") startPairing();
+  else if (cmd == "fim") { if (pairing) stopPairing(); }
+  else if (cmd == "definir" && a1 && parseDoor(a2) >= 0) printResult(assignDoor(atoi(a1), parseDoor(a2)));
+  else if (cmd == "testar") printResult(testDoor(parseDoor(a1)));
+  else if (cmd == "remover") printResult(removeDoor(parseDoor(a1)));
   else if (cmd == "reset") factoryReset();
   else if (cmd == "status") printStatus();
   else if (cmd == "travar") setLock(true);
@@ -737,6 +880,7 @@ void setup() {
     if (d.paired) radio.addPeer(d.mac);
   radioUp = true;
   powerDoors();
+  setupWeb();
 
   Serial.println("\n=== Esp_BCM CENTRAL ===");
   printStatus();

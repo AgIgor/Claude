@@ -6,8 +6,8 @@
 // --- Portas instaladas neste carro, na ordem DE, DD, TE, TD ---
 // Exemplos:  4 portas         -> {true,  true,  true, true}
 //            so traseiras     -> {false, false, true, true}
-// Os botoes de portas nao instaladas nao sao lidos (os pinos ficam livres) e a
-// central recusa pareamento dessas posicoes. Sem nenhuma dianteira, os botoes de
+// Os botoes de portas nao instaladas nao sao lidos (os pinos ficam livres) e essas
+// posicoes nao aparecem na configuracao. Sem nenhuma dianteira, os botoes de
 // seta, pisca-alerta, espelho e rebatimento tambem sao desativados.
 constexpr bool DOOR_INSTALLED[4] = {true, true, true, true};
 constexpr bool FRONT_INSTALLED = DOOR_INSTALLED[0] || DOOR_INSTALLED[1];
@@ -61,8 +61,9 @@ constexpr uint32_t RADIO_WAKE_DELAY_MS  = 50;    // ler o botao que acordou ante
 // --- Comportamento ---
 constexpr bool     AUTO_FOLD_ON_LOCK = true;   // rebate espelhos ao travar, abre ao destravar
 constexpr uint32_t BLINK_HALF_MS     = 350;    // ~85 piscadas/min
-constexpr uint32_t PAIR_WINDOW_MS    = 60000;  // duracao do modo pareamento
-constexpr uint32_t PAIR_HOLD_MS      = 3000;   // segurar PAIR 3 s  -> pareamento
+constexpr uint32_t PAIR_WINDOW_MS    = 10 * 60000UL;  // configuracao fecha apos 10 min sem alteracoes
+constexpr uint32_t CANDIDATE_TTL_MS  = 5000;   // modulo sumiu da lista se parar de responder
+constexpr uint32_t PAIR_HOLD_MS      = 3000;   // segurar PAIR 3 s  -> configuracao
 constexpr uint32_t RESET_HOLD_MS     = 10000;  // segurar PAIR 10 s -> apaga todos os pareamentos
 constexpr uint32_t PING_INTERVAL_MS  = 1000;
 constexpr uint32_t OFFLINE_AFTER_MS  = 3500;

@@ -1,12 +1,14 @@
-// Motor DC reversivel acionado por ponte H de 2 entradas (BTS7960, DRV8871,
-// L298N, modulo de 2 reles...). Dois modos:
+// Motor DC reversivel acionado por 2 reles de 5 pinos, um em cada terminal do motor
+// (pino 30 no motor, 87 no +12 V, 87a no GND). Repouso: os dois terminais em GND.
+// Dois modos:
 //   - hold : so gira enquanto receber refresh (vidro, espelho). Para sozinho se
 //            o refresh parar de chegar ou se atingir o tempo maximo.
 //   - timed: pulso de duracao fixa (trava, rebatimento).
 // Opcional: deteccao de travamento por corrente (pino ADC ligado ao IS do
-// BTS7960, ACS712, shunt + amplificador...).
+// ACS712, shunt + amplificador...).
 #pragma once
 #include <Arduino.h>
+#include "BcmProtocol.h"
 
 class Motor {
  public:
@@ -75,6 +77,14 @@ class Motor {
   bool running() const { return running_; }
   int8_t dir() const { return running_ ? dir_ : 0; }
 
+ protected:
+  virtual void drive(int8_t dir) {
+    digitalWrite(a_, dir > 0 ? HIGH : LOW);
+    digitalWrite(b_, dir < 0 ? HIGH : LOW);
+  }
+
+  int8_t a_, b_;
+
  private:
   static constexpr uint32_t kInrushBlankMs = 250;  // ignora pico de partida
 
@@ -91,16 +101,36 @@ class Motor {
     drive(dir);
   }
 
-  void drive(int8_t dir) {
-    digitalWrite(a_, dir > 0 ? HIGH : LOW);
-    digitalWrite(b_, dir < 0 ? HIGH : LOW);
-  }
-
-  int8_t a_, b_, sense_;
+  int8_t sense_;
   int stallThreshold_;
   bool running_ = false, hold_ = false;
   int8_t dir_ = 0, blockedDir_ = 0;
   uint32_t startMs_ = 0, lastRefresh_ = 0, lastSample_ = 0;
   uint32_t maxMs_ = 0, refreshTimeout_ = 0;
   uint8_t stallCount_ = 0;
+};
+
+// Espelho de 3 fios: 3 reles (comum, vertical, horizontal). dir = bcm::MOVE_*.
+// O eixo parado precisa ficar no mesmo nivel do comum, senao ele tambem gira.
+class MirrorRelays : public Motor {
+ public:
+  MirrorRelays(int8_t pinCommon, int8_t pinV, int8_t pinH) : Motor(pinV, pinH), common_(pinCommon) {}
+
+  void begin() {
+    pinMode(common_, OUTPUT);
+    Motor::begin();
+  }
+
+ protected:
+  void drive(int8_t dir) override {
+    bool common = dir == bcm::MOVE_DOWN || dir == bcm::MOVE_LEFT;
+    bool v = dir == bcm::MOVE_UP || dir == bcm::MOVE_LEFT;
+    bool h = dir == bcm::MOVE_RIGHT || dir == bcm::MOVE_DOWN;
+    digitalWrite(common_, common);
+    digitalWrite(a_, v);
+    digitalWrite(b_, h);
+  }
+
+ private:
+  int8_t common_;
 };
