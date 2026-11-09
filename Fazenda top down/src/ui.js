@@ -12,6 +12,7 @@ import { COMMANDS, runCommand, ANIMAL_OFFERS, offerPrice, tractorPrice } from '.
 import { sfx, soundOn, soundVol, setSound } from './sound.js';
 
 const NICK_KEY = 'terraboa-nome';
+const INV_KEY = 'terraboa-painel';
 const nick = () => { try { return localStorage.getItem(NICK_KEY) || ''; } catch { return ''; } };
 const setNick = v => { try { localStorage.setItem(NICK_KEY, v); } catch { /* sem storage */ } };
 
@@ -56,7 +57,23 @@ export class UI {
     $('mktBtn').onclick = () => this.open('mercado');
     $('farmBtn').onclick = () => this.open('fazenda');
     $('helpBtn').onclick = () => this.open('menu');
+    $('invBtn').onclick = () => this.toggleInv();
     this.lastInv = '';
+    // painel de estoque: lembra se o jogador fechou; no celular começa fechado
+    let invPref = null;
+    try { invPref = localStorage.getItem(INV_KEY); } catch { /* sem storage */ }
+    const small = matchMedia('(max-width: 760px), (pointer: coarse)').matches;
+    this.toggleInv(invPref === null ? !small : invPref === '1', false);
+    // altura da barra do topo vira variável de CSS (ela quebra em duas linhas em tela estreita)
+    const hud = $('hud'), setHud = () => document.documentElement.style.setProperty('--hud-b', Math.round(hud.getBoundingClientRect().bottom) + 'px');
+    setHud();
+    if (window.ResizeObserver) new ResizeObserver(setHud).observe(hud);
+    addEventListener('resize', setHud);
+  }
+  toggleInv(show = document.body.classList.contains('noinv'), remember = true) {
+    document.body.classList.toggle('noinv', !show);
+    $('invBtn').classList.toggle('on', show);
+    if (remember) try { localStorage.setItem(INV_KEY, show ? '1' : '0'); } catch { /* sem storage */ }
   }
   setGame(g) { this.g = g; this.refreshTools(); }
 
@@ -579,6 +596,7 @@ export class UI {
     const can = g.workers.length < MAX_WORKERS;
     return `<p class="note">Cada peão ganha R$ ${WAGE} por dia, pago à meia-noite (sem dinheiro, ele vai embora). Trabalha das 6h às 18h e, sem serviço da tarefa dele, ajuda no que tiver. ${Object.values(WORK_TASKS).map(t => `<b>${t.name}:</b> ${t.hint}`).join(' ')}</p>
       <p class="note"><b>Produção:</b> 📦 guarda no estoque (o armazém conserva) ou 💰 vende direto na cooperativa pelo preço do dia, com 5% de frete. Clique para trocar.</p>
+      <p class="note"><b>${g.workers.length} de ${MAX_WORKERS} peões</b> · diárias de R$ ${g.workers.length * WAGE} por dia.</p>
       ${rows ? `<table class="mk"><tr><th>Peão</th><th>Tarefa</th><th>Produção</th><th></th></tr>${rows}</table>` : ''}
       <p style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap">${Object.entries(WORK_TASKS).map(([id, t]) => `<button class="btn" data-act="hire" data-task="${id}" ${can ? '' : 'disabled'}>Contratar para ${t.name.toLowerCase()}</button>`).join('')}</p>
       ${can ? '' : `<p class="note">Máximo de ${MAX_WORKERS} peões.</p>`}`;
