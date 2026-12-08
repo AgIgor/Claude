@@ -19,7 +19,7 @@ TOOLS = SDK / "build-tools" / "35.0.1"
 ANDROID_JAR = SDK / "platforms" / "android-34" / "android.jar"
 KEY = Path.home() / ".android" / "acremote.jks"
 KEY_PASS = "android"
-VERSION_CODE, VERSION_NAME = "1", "1.0"
+VERSION_CODE, VERSION_NAME = "2", "1.1"
 MIN_SDK = "26"
 TARGET_SDK = "34"   # 35 obriga a desenhar sob as barras do sistema
 

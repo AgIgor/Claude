@@ -1,6 +1,9 @@
 package br.acremote.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -13,6 +16,7 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -26,7 +30,13 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.URL;
@@ -51,12 +61,14 @@ public class MainActivity extends Activity {
     private static final int FALLBACK_MS = 4000;            // espera a placa ligada ao ar antes de aceitar outra
     private static final int GIVE_UP_MS = 15000;
     private static final int PICK_FILE = 1;
+    private static final String CRASH_FILE = "erro.txt";
     private static final Pattern RX_BYTES = Pattern.compile("\"rxb\":(\\d+)");
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private final ArrayDeque<NsdServiceInfo> toResolve = new ArrayDeque<>();
 
+    private FrameLayout root;
     private WebView web;
     private LinearLayout waiting;
     private TextView message;
@@ -72,19 +84,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        keepCrashes();
         nsd = (NsdManager) getSystemService(NSD_SERVICE);
 
-        FrameLayout root = new FrameLayout(this);
-        web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor("#0b0e14"));
-        web.setVisibility(View.INVISIBLE);
-        WebSettings settings = web.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        web.setWebViewClient(new PageClient());
-        web.setWebChromeClient(new FileClient());
-        root.addView(web, new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        root = new FrameLayout(this);
+        newWebView();
 
         waiting = new LinearLayout(this);
         waiting.setOrientation(LinearLayout.VERTICAL);
@@ -103,6 +107,70 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         setContentView(root);
         search();
+        showLastCrash();
+    }
+
+    private void newWebView() {
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#0b0e14"));
+        web.setVisibility(View.INVISIBLE);
+        WebSettings settings = web.getSettings();
+        settings.setJavaScriptEnabled(true);
+        settings.setDomStorageEnabled(true);
+        web.setWebViewClient(new PageClient());
+        web.setWebChromeClient(new FileClient());
+        root.addView(web, 0, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+    // ---------- Erros ----------
+
+    // Sem cabo no PC não há como ler o log do Android: o erro fica salvo e aparece na próxima abertura.
+    private void keepCrashes() {
+        final Thread.UncaughtExceptionHandler previous = Thread.getDefaultUncaughtExceptionHandler();
+        final File file = new File(getFilesDir(), CRASH_FILE);
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> {
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                StringWriter trace = new StringWriter();
+                error.printStackTrace(new PrintWriter(trace));
+                String text = "Ar " + appVersion() + ", Android " + android.os.Build.VERSION.RELEASE
+                        + " (" + android.os.Build.MODEL + "), linha " + thread.getName() + "\n" + trace;
+                out.write(text.getBytes(StandardCharsets.UTF_8));
+            } catch (Exception ignored) {
+                // nada a fazer: o app já está fechando
+            }
+            if (previous != null) previous.uncaughtException(thread, error);
+        });
+    }
+
+    private String appVersion() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    private void showLastCrash() {
+        File file = new File(getFilesDir(), CRASH_FILE);
+        if (!file.exists()) return;
+        final String text;
+        try {
+            text = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return;
+        } finally {
+            file.delete();
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("O app fechou da última vez")
+                .setMessage(text)
+                .setPositiveButton("Copiar", (d, w) -> {
+                    ClipboardManager clip = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                    clip.setPrimaryClip(ClipData.newPlainText("Erro do app Ar", text));
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
     }
 
     @Override
@@ -116,6 +184,7 @@ public class MainActivity extends Activity {
         }
         final String current = host;
         final int run = searchId;
+        if (pool.isShutdown()) return;
         pool.execute(() -> {
             final boolean alive = probe(current) != null;
             main.post(() -> {
@@ -186,6 +255,7 @@ public class MainActivity extends Activity {
     // `sure`: aceita qualquer resposta. Sem ele, duas placas com o mesmo nome na rede poderiam
     // levar à que não está no ar, então espera por uma que já recebeu bytes dele.
     private void tryHost(final String candidate, final int run, final boolean sure) {
+        if (pool.isShutdown()) return;
         pool.execute(() -> {
             final String body = probe(candidate);
             if (body == null) return;
@@ -261,14 +331,18 @@ public class MainActivity extends Activity {
             }
             @Override public void onStopDiscoveryFailed(String type, int error) { }
         };
-        nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery);
+        try {
+            nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery);
+        } catch (RuntimeException e) {
+            discovery = null;       // sem mDNS, ainda restam o último endereço e .local
+        }
     }
 
     private void stopDiscovery() {
         if (discovery == null) return;
         try {
             nsd.stopServiceDiscovery(discovery);
-        } catch (IllegalArgumentException ignored) {
+        } catch (RuntimeException ignored) {
             // a descoberta ainda não tinha começado de fato
         }
         discovery = null;
@@ -283,7 +357,15 @@ public class MainActivity extends Activity {
     private void resolveNext(final int run) {
         if (resolving || run != searchId || toResolve.isEmpty()) return;
         resolving = true;
-        nsd.resolveService(toResolve.poll(), new NsdManager.ResolveListener() {
+        try {
+            nsd.resolveService(toResolve.poll(), resolver(run));
+        } catch (RuntimeException e) {
+            resolving = false;
+        }
+    }
+
+    private NsdManager.ResolveListener resolver(final int run) {
+        return new NsdManager.ResolveListener() {
             @Override public void onResolveFailed(NsdServiceInfo info, int error) {
                 main.post(() -> {
                     resolving = false;
@@ -291,14 +373,14 @@ public class MainActivity extends Activity {
                 });
             }
             @Override public void onServiceResolved(NsdServiceInfo info) {
-                final String address = info.getHost().getHostAddress();
+                final String address = info.getHost() == null ? null : info.getHost().getHostAddress();
                 main.post(() -> {
                     resolving = false;
-                    tryHost(address, run, false);
+                    if (address != null) tryHost(address, run, false);
                     resolveNext(run);
                 });
             }
-        });
+        };
     }
 
     // ---------- Página ----------
@@ -313,6 +395,17 @@ public class MainActivity extends Activity {
         @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
             if (request.isForMainFrame()) search();
         }
+
+        // Sem isto, o Android fecha o app inteiro quando o processo da página morre, o que é comum
+        // ao voltar depois de muito tempo em segundo plano.
+        @Override public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+            if (view != web) return true;
+            root.removeView(web);
+            web.destroy();
+            newWebView();
+            search();
+            return true;
+        }
     }
 
     // O envio de firmware em Ajustes precisa do seletor de arquivos.
@@ -323,7 +416,12 @@ public class MainActivity extends Activity {
             Intent pick = new Intent(Intent.ACTION_GET_CONTENT);
             pick.addCategory(Intent.CATEGORY_OPENABLE);
             pick.setType("*/*");
-            startActivityForResult(pick, PICK_FILE);
+            try {
+                startActivityForResult(pick, PICK_FILE);
+            } catch (RuntimeException e) {
+                filePicked = null;
+                return false;
+            }
             return true;
         }
     }
