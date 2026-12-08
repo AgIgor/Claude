@@ -50,6 +50,32 @@ BOARD_URLS = ",".join([
 ])
 CONFIG_FILE = os.path.join(os.environ.get("APPDATA", BASE_DIR), "GravadorSerial.json")
 PIO_HOME = os.path.join(os.path.expanduser("~"), ".platformio")
+_PIO_CMD = None
+
+
+def find_pio():
+    """Comando do PlatformIO Core que funciona neste PC (ou None). O resultado fica em cache."""
+    global _PIO_CMD
+    if _PIO_CMD:
+        return _PIO_CMD
+    import glob
+    cands = [[os.path.join(PIO_HOME, "penv", "Scripts", "pio.exe")]]
+    cands += [[x] for x in glob.glob(os.path.join(os.environ.get("APPDATA", ""), "Python", "Python3*",
+                                                  "Scripts", "pio.exe"))]
+    cands += [[x] for x in (shutil.which("pio"), shutil.which("platformio")) if x]
+    cands += [[x, "-m", "platformio"] for x in (shutil.which("python"), shutil.which("py")) if x]
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    for cmd in cands:
+        if not os.path.isfile(cmd[0]):
+            continue
+        try:
+            r = subprocess.run(cmd + ["--version"], capture_output=True, timeout=60, creationflags=flags)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+        if r.returncode == 0 and b"PlatformIO" in r.stdout:
+            _PIO_CMD = cmd
+            return cmd
+    return None
 
 # Placas pré-configuradas. "kind" define a ferramenta usada e
 # "fqbn" é a placa usada pelo arduino-cli para compilar sketches .ino.
@@ -368,6 +394,7 @@ class App(tk.Tk):
         self.var_baud = tk.StringVar()
         self.var_addr = tk.StringVar(value="0x10000")
         self.var_erase = tk.BooleanVar(value=False)
+        self.var_build_first = tk.BooleanVar(value=True)
         self.var_status = tk.StringVar(value="Pronto")
         self.var_fs_type = tk.StringVar(value="littlefs")
         self.var_fs_src = tk.StringVar()
@@ -432,6 +459,9 @@ class App(tk.Tk):
         self.cmb_env = ttk.Combobox(src, textvariable=self.var_env, state="readonly")
         self.cmb_env.grid(row=3, column=1, sticky="ew", **pad)
         self.cmb_env.bind("<<ComboboxSelected>>", lambda e: self._on_env())
+        self.chk_build_first = ttk.Checkbutton(src, text="Compilar antes de gravar",
+                                               variable=self.var_build_first)
+        self.chk_build_first.grid(row=3, column=2, sticky="w", **pad)
 
         # Placa e porta
         tgt = ttk.LabelFrame(main, text="Placa e conexão", padding=8)
@@ -588,7 +618,8 @@ class App(tk.Tk):
             if port:
                 self.var_port.set(port)
         else:
-            self.var_status.set("Firmware não encontrado nesse env — compile no PlatformIO primeiro.")
+            self.var_status.set("Firmware ainda não compilado nesse env - use '✔ Compilar' "
+                                "ou marque 'Compilar antes de gravar'.")
         self._fill_fs_from_project()
         self._update_addr_state()
 
@@ -602,7 +633,8 @@ class App(tk.Tk):
         self.chk_erase.configure(state="normal" if is_esp else "disabled")
         busy = self.proc is not None or self.btn_stop["state"] == "normal"
         self.btn_compile.configure(
-            state="normal" if (self.var_mode.get() == "ino" and not busy) else "disabled")
+            state="normal" if (self.var_mode.get() in ("ino", "pio") and not busy) else "disabled")
+        self.chk_build_first.configure(state="normal" if self.var_mode.get() == "pio" else "disabled")
         if not manual and not is_esp:
             is_esp = self._pio_chip() is not None
         for w in self.fs_widgets:
@@ -797,6 +829,10 @@ class App(tk.Tk):
                 if tag == "done":
                     self._finish(text)
                     continue
+                if tag == "refresh_env":
+                    if self.var_mode.get() == "pio":
+                        self._on_env()
+                    continue
                 if tag == "fs_fields":
                     self.var_fs_offset.set(hex(text[0]))
                     self.var_fs_size.set(hex(text[1]))
@@ -860,6 +896,41 @@ class App(tk.Tk):
         cfg["port"], cfg["baud"] = self._port_and_baud()
         cfg["erase"] = self.var_erase.get()
         return cfg, files
+
+    # ---------------- compilação PlatformIO ----------------
+    def _pio_build_steps(self):
+        """Passos para compilar o env escolhido com o PlatformIO (pio run)."""
+        if not self.pio_project or not self.var_env.get():
+            raise ValueError("Escolha a pasta do projeto PlatformIO e o env.")
+        project, env = self.pio_project, self.var_env.get()
+
+        def locate():
+            pio = find_pio()
+            if not pio:
+                raise RuntimeError("PlatformIO não encontrado neste PC. Instale o PlatformIO "
+                                   "(extensão do VS Code ou 'pip install platformio').")
+            self.log(f"PlatformIO: {' '.join(pio)}\n\n")
+            return [(f"Compilando env '{env}' (PlatformIO)", pio + ["run", "-d", project, "-e", env])]
+
+        def refresh():
+            self.log(None, "refresh_env")
+            return []
+
+        return [("Localizando PlatformIO", locate), ("Atualizando", refresh)]
+
+    def _pio_upload_steps(self, project, env, env_cfg, port, baud, erase):
+        """Passo de gravação do firmware recém-compilado pelo PlatformIO."""
+        build_dir = os.path.join(project, ".pio", "build", env)
+        cfg = board_from_pio(env_cfg, build_dir)
+        if not cfg:
+            raise RuntimeError(f"A compilação não gerou firmware em {build_dir}.")
+        cfg.update(port=port, baud=baud, erase=erase)
+        if cfg["kind"] == "avr":
+            cfg["hex"] = os.path.join(build_dir, "firmware.hex")
+            return [("Gravando firmware (avrdude)", cfg)]
+        files = esp_files_from_build(build_dir, cfg["chip"])
+        return [("Gravando firmware (esptool)",
+                 self._esptool_write(cfg["chip"], port, baud, files, erase))]
 
     def _esptool_write(self, chip, port, baud, files, erase=False):
         cmd = self._self_cmd() + ["--chip", chip, "--port", port, "--baud", str(baud),
@@ -1045,7 +1116,10 @@ class App(tk.Tk):
         if self.proc:
             return
         try:
-            steps, tmp = self._build_ino_job(upload=False)
+            if self.var_mode.get() == "pio":
+                steps, tmp = self._pio_build_steps(), None
+            else:
+                steps, tmp = self._build_ino_job(upload=False)
         except (ValueError, OSError) as e:
             messagebox.showerror(APP_NAME, str(e))
             return
@@ -1069,6 +1143,19 @@ class App(tk.Tk):
                 messagebox.showerror(APP_NAME, str(e))
                 return
             self._start(steps, tmp)
+            return
+        if self.var_mode.get() == "pio" and self.var_build_first.get():
+            try:
+                steps = self._pio_build_steps()
+                port, baud = self._port_and_baud()
+            except ValueError as e:
+                messagebox.showerror(APP_NAME, str(e))
+                return
+            project, env = self.pio_project, self.var_env.get()
+            env_cfg, erase = self.pio_envs.get(env, {}), self.var_erase.get()
+            steps.append(("Preparando gravação",
+                          lambda: self._pio_upload_steps(project, env, env_cfg, port, baud, erase)))
+            self._start(steps, None)
             return
         try:
             cfg, files = self._build_job()
@@ -1199,6 +1286,7 @@ class App(tk.Tk):
     def _run(self, cmd):
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8",
+                   PLATFORMIO_DISABLE_PROGRESSBAR="true",
                    ARDUINO_LIBRARY_ENABLE_UNSAFE_INSTALL="true")
         self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                      creationflags=flags, env=env)
@@ -1260,12 +1348,14 @@ class App(tk.Tk):
         if c.get("board") in BOARDS:
             self.var_board.set(c["board"])
         self.var_port.set(c.get("port", ""))
+        self.var_build_first.set(c.get("build_first", True))
         return c
 
     def _save_config(self):
         c = dict(mode=self.var_mode.get(), file=self.var_file.get(), ino=self.var_ino.get(),
                  project=self.var_project.get(),
                  env=self.var_env.get(), board=self.var_board.get(),
+                 build_first=self.var_build_first.get(),
                  port=self.var_port.get().split(" ")[0],
                  fs_type=self.var_fs_type.get(), fs_src=self.var_fs_src.get(),
                  fs_layout=self.var_fs_layout.get(), fs_offset=self.var_fs_offset.get(),
