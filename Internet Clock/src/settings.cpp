@@ -7,6 +7,18 @@ Layout   L;
 // A orientação fica numa região separada para não apagar as configurações
 static const int LAYOUT_ADDR = 1024;
 static_assert(sizeof(Settings) <= LAYOUT_ADDR, "Settings grande demais");
+static const int NTC_ADDR = LAYOUT_ADDR + 64;
+static_assert(sizeof(Layout) <= 64, "Layout grande demais");
+static const uint32_t NTC_MAGIC = 0x4E544331;  // "NTC1"
+NtcCfg N;
+static void ntcDefaults();
+static const int WEATHER_ADDR = NTC_ADDR + 64;
+static_assert(sizeof(NtcCfg) <= 64, "NtcCfg grande demais");
+static const uint32_t WEATHER_MAGIC = 0x57545231;  // "WTR1"
+static const int BOOT_ADDR = WEATHER_ADDR + 64;    // contador de boots rápidos
+static const uint32_t BOOT_MAGIC = 0x424F4F54;    // "BOOT"
+WeatherCfg W;
+static void weatherDefaults();
 static const uint32_t LAYOUT_MAGIC = 0x4D545836;  // muda quando a struct Layout muda
 
 static const uint32_t MAGIC = 0x434C4B06;  // "CLK" v6
@@ -25,6 +37,8 @@ static uint32_t calcCrc() {
 }
 
 void Cfg::defaults() {
+  ntcDefaults();
+  weatherDefaults();
   memset(&S, 0, sizeof(S));
   S.magic = MAGIC;
 
@@ -44,7 +58,7 @@ void Cfg::defaults() {
 
   S.tClock = 20;
   S.tTemp = 5;
-  S.tHumi = 5;
+  S.tOut = 5;
   S.transition = TRANS_FADE;
   S.tempDecimal = false;
   S.fahrenheit = false;
@@ -52,7 +66,7 @@ void Cfg::defaults() {
   S.colorMode = COLOR_RAINBOW;
   S.cClock = 0x00A0FF;
   S.cTemp = 0xFF6000;
-  S.cHumi = 0x00FF80;
+  S.cOut = 0x00C8FF;
   S.rainbowSpeed = 3;
 
   S.autoBright = true;
@@ -96,8 +110,81 @@ void Cfg::saveLayout() {
   EEPROM.commit();
 }
 
+static uint32_t ntcCrc() {
+  return crc32((const uint8_t*)&N, offsetof(NtcCfg, crc));
+}
+
+static void ntcDefaults() {
+  memset(&N, 0, sizeof(N));
+  N.magic = NTC_MAGIC;
+  N.source = TEMP_AHT;
+  N.r25 = 10000;
+  N.beta = 3950;
+  N.rSeries = 100000;
+  N.toGnd = true;
+  N.vccMv = 3300;
+  N.adcRefMv = 1000;
+}
+
+static uint32_t weatherCrc() {
+  return crc32((const uint8_t*)&W, offsetof(WeatherCfg, crc));
+}
+
+static void weatherDefaults() {
+  memset(&W, 0, sizeof(W));
+  W.magic = WEATHER_MAGIC;
+  W.autoLoc = true;
+  W.lat = NAN;
+  W.lon = NAN;
+  W.labels = true;
+}
+
+struct BootCount {
+  uint32_t magic;
+  uint32_t count;
+};
+
+static const uint8_t RECOVERY_BOOTS = 3;
+
+bool Cfg::bootRecovery() {
+  BootCount b;
+  EEPROM.get(BOOT_ADDR, b);
+  if (b.magic != BOOT_MAGIC || b.count > 100) b = {BOOT_MAGIC, 0};
+  b.count++;
+  bool reset = b.count >= RECOVERY_BOOTS;
+  if (reset) {
+    b.count = 0;
+    S.adminPass[0] = 0;
+    save();
+  }
+  EEPROM.put(BOOT_ADDR, b);
+  EEPROM.commit();
+  return reset;
+}
+
+void Cfg::bootStable() {
+  BootCount b = {BOOT_MAGIC, 0};
+  EEPROM.put(BOOT_ADDR, b);
+  EEPROM.commit();
+}
+
 void Cfg::load() {
-  EEPROM.begin(LAYOUT_ADDR + sizeof(Layout));
+  static_assert(sizeof(WeatherCfg) <= 64, "WeatherCfg grande demais");
+  EEPROM.begin(BOOT_ADDR + 8);
+  EEPROM.get(WEATHER_ADDR, W);
+  if (W.magic != WEATHER_MAGIC || W.crc != weatherCrc()) {
+    weatherDefaults();
+    W.crc = weatherCrc();
+    EEPROM.put(WEATHER_ADDR, W);
+    EEPROM.commit();
+  }
+  EEPROM.get(NTC_ADDR, N);
+  if (N.magic != NTC_MAGIC || N.crc != ntcCrc()) {
+    ntcDefaults();
+    N.crc = ntcCrc();
+    EEPROM.put(NTC_ADDR, N);
+    EEPROM.commit();
+  }
   EEPROM.get(LAYOUT_ADDR, L);
   if (L.magic != LAYOUT_MAGIC || L.crc != layoutCrc()) {
     defaultLayout();
@@ -116,6 +203,10 @@ void Cfg::load() {
 void Cfg::save() {
   S.crc = calcCrc();
   EEPROM.put(0, S);
+  N.crc = ntcCrc();
+  EEPROM.put(NTC_ADDR, N);
+  W.crc = weatherCrc();
+  EEPROM.put(WEATHER_ADDR, W);
   EEPROM.commit();
 }
 
@@ -139,7 +230,7 @@ void Cfg::toJson(JsonObject o) {
 
   o["tClock"] = S.tClock;
   o["tTemp"] = S.tTemp;
-  o["tHumi"] = S.tHumi;
+  o["tOut"] = S.tOut;
   o["trans"] = S.transition;
   o["tDec"] = S.tempDecimal;
   o["tF"] = S.fahrenheit;
@@ -147,7 +238,7 @@ void Cfg::toJson(JsonObject o) {
   o["cMode"] = S.colorMode;
   colorToHex(S.cClock, hex); o["cClock"] = hex;
   colorToHex(S.cTemp, hex);  o["cTemp"] = hex;
-  colorToHex(S.cHumi, hex);  o["cHumi"] = hex;
+  colorToHex(S.cOut, hex);   o["cOut"] = hex;
   o["rbSpd"] = S.rainbowSpeed;
 
   o["bAuto"] = S.autoBright;
@@ -168,6 +259,17 @@ void Cfg::toJson(JsonObject o) {
   o["tOff"] = S.tempOffset10 / 10.0;
   o["hOff"] = S.humiOffset10 / 10.0;
   o["sInt"] = S.sensorInterval;
+  o["tSrc"] = N.source;
+  o["wAuto"] = W.autoLoc;
+  if (!isnan(W.lat)) o["wLat"] = W.lat;
+  if (!isnan(W.lon)) o["wLon"] = W.lon;
+  o["labels"] = W.labels;
+  o["ntcR25"] = N.r25;
+  o["ntcBeta"] = N.beta;
+  o["ntcRs"] = N.rSeries;
+  o["ntcGnd"] = N.toGnd ? 1 : 0;
+  o["ntcVcc"] = N.vccMv;
+  o["ntcRef"] = N.adcRefMv;
 
   o["mqEn"] = S.mqttEnabled;
   o["mqHost"] = S.mqttHost;
@@ -227,6 +329,20 @@ static bool setColor(JsonObjectConst o, const char* key, uint32_t& dst) {
   return true;
 }
 
+static bool setCoord(JsonObjectConst o, const char* key, float& dst, float lim) {
+  JsonVariantConst v = o[key];
+  if (v.isNull()) return false;
+  float f = v.as<float>();
+  if (v.is<const char*>()) {  // campo vazio na página = sem coordenada
+    const char* s = v.as<const char*>();
+    f = *s ? atof(s) : NAN;
+  }
+  if (!isnan(f)) f = constrain(f, -lim, lim);
+  if ((isnan(f) && isnan(dst)) || f == dst) return false;
+  dst = f;
+  return true;
+}
+
 uint16_t Cfg::fromJson(JsonObjectConst o) {
   uint16_t chg = 0;
   auto mark = [&](bool changed, uint16_t flag) { if (changed) chg |= CHG_ANY | flag; };
@@ -245,7 +361,7 @@ uint16_t Cfg::fromJson(JsonObjectConst o) {
 
   mark(setNum(o, "tClock", S.tClock, 0, 3600), 0);
   mark(setNum(o, "tTemp", S.tTemp, 0, 3600), 0);
-  mark(setNum(o, "tHumi", S.tHumi, 0, 3600), 0);
+  mark(setNum(o, "tOut", S.tOut, 0, 3600), 0);
   mark(setNum(o, "trans", S.transition, 0, 2), 0);
   mark(setBool(o, "tDec", S.tempDecimal), 0);
   mark(setBool(o, "tF", S.fahrenheit), 0);
@@ -253,7 +369,7 @@ uint16_t Cfg::fromJson(JsonObjectConst o) {
   mark(setNum(o, "cMode", S.colorMode, 0, 2), 0);
   mark(setColor(o, "cClock", S.cClock), 0);
   mark(setColor(o, "cTemp", S.cTemp), 0);
-  mark(setColor(o, "cHumi", S.cHumi), 0);
+  mark(setColor(o, "cOut", S.cOut), 0);
   mark(setNum(o, "rbSpd", S.rainbowSpeed, 1, 10), 0);
 
   mark(setBool(o, "bAuto", S.autoBright), 0);
@@ -274,6 +390,21 @@ uint16_t Cfg::fromJson(JsonObjectConst o) {
   mark(setTenths(o, "tOff", S.tempOffset10, -200, 200), 0);
   mark(setTenths(o, "hOff", S.humiOffset10, -300, 300), 0);
   mark(setNum(o, "sInt", S.sensorInterval, 2, 600), 0);
+  mark(setNum(o, "tSrc", N.source, 0, 1), CHG_NTC);
+  mark(setBool(o, "wAuto", W.autoLoc), CHG_WEATHER);
+  mark(setBool(o, "labels", W.labels), 0);
+  mark(setCoord(o, "wLat", W.lat, 90), CHG_WEATHER);
+  mark(setCoord(o, "wLon", W.lon, 180), CHG_WEATHER);
+  mark(setNum(o, "ntcR25", N.r25, 100, 1000000), CHG_NTC);
+  mark(setNum(o, "ntcBeta", N.beta, 1000, 10000), CHG_NTC);
+  mark(setNum(o, "ntcRs", N.rSeries, 100, 10000000), CHG_NTC);
+  {
+    uint8_t gnd = N.toGnd;
+    mark(setNum(o, "ntcGnd", gnd, 0, 1), CHG_NTC);
+    N.toGnd = gnd;
+  }
+  mark(setNum(o, "ntcVcc", N.vccMv, 1000, 5500), CHG_NTC);
+  mark(setNum(o, "ntcRef", N.adcRefMv, 500, 1500), CHG_NTC);
 
   mark(setBool(o, "mqEn", S.mqttEnabled), CHG_MQTT);
   mark(setStr(o, "mqHost", S.mqttHost, sizeof(S.mqttHost)), CHG_MQTT);

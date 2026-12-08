@@ -149,6 +149,42 @@ static void bhLoop(uint32_t now) {
   bhValid = true;
 }
 
+// ---------- NTC no TOUT ----------
+// O ADC do ESP8266 mede 0..1,0 V em 10 bits. Lido em rajadas curtas e espaçadas,
+// porque leituras muito seguidas do ADC atrapalham o Wi-Fi.
+static bool     ntcOk = false;
+static float    adcAvg = NAN;
+static float    ntcT = NAN;
+static float    ntcR = NAN;
+static uint32_t ntcLast = 0;
+
+static void ntcCompute() {
+  float adc = adcAvg;
+  if (isnan(adc) || adc < 3 || adc > 1020) {  // aberto ou em curto
+    ntcOk = false;
+    return;
+  }
+  float v = adc / 1023.0f * N.adcRefMv;  // mV no TOUT
+  float vcc = N.vccMv;
+  if (v >= vcc) { ntcOk = false; return; }
+  float r = N.toGnd ? N.rSeries * v / (vcc - v) : N.rSeries * (vcc - v) / v;
+  float t = 1.0f / (1.0f / 298.15f + logf(r / N.r25) / N.beta) - 273.15f;
+  ntcOk = t > -40 && t < 125;
+  ntcR = r;
+  ntcT = t;
+}
+
+static void ntcLoop(uint32_t now) {
+  if (now - ntcLast < 1000 && ntcLast) return;
+  ntcLast = now;
+  uint32_t sum = 0;
+  for (uint8_t i = 0; i < 16; i++) sum += analogRead(A0);
+  float adc = sum / 16.0f;
+  if (isnan(adcAvg)) adcAvg = adc;
+  else adcAvg += 0.2f * (adc - adcAvg);  // média móvel (~5 s)
+  ntcCompute();
+}
+
 // ---------- API ----------
 void Sensors::begin() {
   Wire.begin(PIN_SDA, PIN_SCL);
@@ -161,19 +197,31 @@ void Sensors::loop() {
   uint32_t now = millis();
   ahtLoop(now);
   bhLoop(now);
+  ntcLoop(now);
 }
 
-bool  Sensors::climateValid() { return ahtValid; }
-float Sensors::rawTemp() { return tAvg; }
+static bool useNtc() { return N.source == TEMP_NTC; }
+
+bool  Sensors::ahtValid() { return ::ahtValid; }
+float Sensors::ahtTemp() { return tAvg; }
+bool  Sensors::ntcValid() { ntcCompute(); return ntcOk; }  // recalcula se a config mudou
+float Sensors::ntcTemp() { return ntcT; }
+uint16_t Sensors::ntcAdc() { return isnan(adcAvg) ? 0 : (uint16_t)lroundf(adcAvg); }
+float Sensors::ntcOhms() { return ntcR; }
+
+bool  Sensors::tempValid() { return useNtc() ? ntcOk : ::ahtValid; }
+bool  Sensors::humiValid() { return ::ahtValid && tempValid(); }
+float Sensors::rawTemp() { return useNtc() ? ntcT : tAvg; }
 float Sensors::rawHumi() { return hAvg; }
 
 float Sensors::temp() {
-  return tAvg + S.tempOffset10 / 10.0f;
+  return rawTemp() + S.tempOffset10 / 10.0f;
 }
 
 float Sensors::humi() {
-  // Mantém a umidade absoluta: se o sensor está mais quente que o ambiente,
-  // a UR lida é menor que a real. Recalcula a UR para a temperatura corrigida.
+  // Mantém a umidade absoluta: o AHT10 mede a UR na temperatura dele (aquecido
+  // pelo ESP/LEDs), que é menor que a UR do ar. Recalcula a UR para a
+  // temperatura real (NTC ou AHT10 com ajuste).
   float t = temp();
   float h = hAvg * satVapor(tAvg) / satVapor(t) + S.humiOffset10 / 10.0f;
   return constrain(h, 0.0f, 100.0f);

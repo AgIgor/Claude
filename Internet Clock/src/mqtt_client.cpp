@@ -3,6 +3,7 @@
 #include "sensors.h"
 #include "display.h"
 #include "network.h"
+#include "weather.h"
 #include <ESP8266WiFi.h>
 #include <MQTT.h>
 
@@ -30,10 +31,8 @@ static const char* topic(const char* sub) {
 
 static void publishState() {
   JsonDocument d;
-  if (Sensors::climateValid()) {
-    d["temp"] = roundf(Sensors::temp() * 10) / 10;
-    d["humi"] = roundf(Sensors::humi() * 10) / 10;
-  }
+  if (Sensors::tempValid()) d["temp"] = roundf(Sensors::temp() * 10) / 10;
+  if (Weather::valid()) d["outTemp"] = roundf(Weather::temp() * 10) / 10;
   if (Sensors::luxValid()) d["lux"] = roundf(Sensors::lux() * 10) / 10;
   d["bright"] = Display::brightness();
   d["night"] = Display::nightActive();

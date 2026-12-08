@@ -54,14 +54,14 @@ progress{width:100%;height:10px;accent-color:var(--ac)}
 [hidden]{display:none!important}
 </style></head><body>
 <header><div id="dot"></div><h1 id="title">Relógio</h1><b id="hclock"></b></header>
-<nav><a href="#s-status">Status</a><a href="#s-leds">Matriz</a><a href="#s-telas">Telas</a><a href="#s-cor">Cores</a><a href="#s-brilho">Brilho</a><a href="#s-noite">Noturno</a><a href="#s-hora">Hora</a><a href="#s-sens">Sensores</a><a href="#s-wifi">Wi-Fi</a><a href="#s-mqtt">MQTT</a><a href="#s-sys">Sistema</a></nav>
+<nav><a href="#s-status">Status</a><a href="#s-leds">Matriz</a><a href="#s-telas">Telas</a><a href="#s-cor">Cores</a><a href="#s-brilho">Brilho</a><a href="#s-noite">Noturno</a><a href="#s-hora">Hora</a><a href="#s-ext">Externa</a><a href="#s-sens">Sensores</a><a href="#s-wifi">Wi-Fi</a><a href="#s-mqtt">MQTT</a><a href="#s-sys">Sistema</a></nav>
 <main>
 
 <section id="s-status"><h2>Status</h2>
 <div class="stats">
 <div class="st"><small>Hora</small><b id="vTime">--:--</b><i id="vDate"></i></div>
-<div class="st"><small>Temperatura</small><b id="vTemp">--</b><i id="vTempRaw"></i></div>
-<div class="st"><small>Umidade</small><b id="vHumi">--</b><i id="vHumiRaw"></i></div>
+<div class="st"><small>Temperatura interna</small><b id="vTemp">--</b><i id="vTempRaw"></i></div>
+<div class="st"><small>Temperatura externa</small><b id="vOut">--</b><i id="vOutInfo"></i></div>
 <div class="st"><small>Luz</small><b id="vLux">--</b><i id="vNight"></i></div>
 <div class="st"><small>Brilho</small><b id="vBright">--</b><i id="vScreen"></i></div>
 <div class="st"><small>Wi-Fi</small><b id="vRssi">--</b><i id="vIp"></i></div>
@@ -83,13 +83,14 @@ progress{width:100%;height:10px;accent-color:var(--ac)}
 <section id="s-telas"><h2>Telas</h2>
 <p class="hint">Tempo de cada tela em segundos. 0 desativa a tela.</p>
 <label class="row"><span>Relógio</span><input type="number" min="0" max="3600" data-k="tClock"></label>
-<label class="row"><span>Temperatura</span><input type="number" min="0" max="3600" data-k="tTemp"></label>
-<label class="row"><span>Umidade</span><input type="number" min="0" max="3600" data-k="tHumi"></label>
+<label class="row"><span>Temperatura interna</span><input type="number" min="0" max="3600" data-k="tTemp"></label>
+<label class="row"><span>Temperatura externa</span><input type="number" min="0" max="3600" data-k="tOut"></label>
+<label class="row"><span>Mostrar INT / EXT<small>Rótulo por 1 s ao entrar nas telas de temperatura</small></span><input type="checkbox" data-k="labels"></label>
 <label class="row"><span>Transição</span><select data-k="trans" data-num><option value="0">Nenhuma</option><option value="1">Fade</option><option value="2">Varredura</option></select></label>
 <label class="row"><span>Formato da hora</span><select data-k="h12" data-num><option value="0">24 horas (14:30)</option><option value="1">12 horas (2:30)</option></select></label>
 <label class="row"><span>Zero à esquerda na hora</span><input type="checkbox" data-k="lz"></label>
 <label class="row"><span>Piscar dois-pontos</span><input type="checkbox" data-k="blink"></label>
-<label class="row"><span>Mostrar casa decimal<small>23.5° e 65.4%</small></span><input type="checkbox" data-k="tDec"></label>
+<label class="row"><span>Mostrar casa decimal<small>23.5°</small></span><input type="checkbox" data-k="tDec"></label>
 <label class="row"><span>Fahrenheit</span><input type="checkbox" data-k="tF"></label>
 </section>
 
@@ -97,8 +98,8 @@ progress{width:100%;height:10px;accent-color:var(--ac)}
 <label class="row"><span>Modo</span><select data-k="cMode" data-num><option value="0">Cor fixa por tela</option><option value="1">Arco-íris</option><option value="2">Arco-íris em degradê</option></select></label>
 <div data-show="cMode=0">
 <label class="row"><span>Relógio</span><input type="color" data-k="cClock"></label>
-<label class="row"><span>Temperatura</span><input type="color" data-k="cTemp"></label>
-<label class="row"><span>Umidade</span><input type="color" data-k="cHumi"></label>
+<label class="row"><span>Temperatura interna</span><input type="color" data-k="cTemp"></label>
+<label class="row"><span>Temperatura externa</span><input type="color" data-k="cOut"></label>
 </div>
 <label class="row" data-show="cMode=1,2"><span>Velocidade</span><input type="range" min="1" max="10" data-k="rbSpd"><output></output></label>
 </section>
@@ -153,16 +154,37 @@ progress{width:100%;height:10px;accent-color:var(--ac)}
 <label class="row"><span>Servidor NTP</span><input type="text" data-k="ntp" maxlength="63"></label>
 </section>
 
+<section id="s-ext"><h2>Temperatura externa</h2>
+<p class="hint">Temperatura do ar na sua região, pela <b>Open-Meteo</b> (gratuita, atualiza a cada 15 min).</p>
+<label class="row"><span>Localização automática<small>Pela cidade do seu IP</small></span><input type="checkbox" data-k="wAuto"></label>
+<div data-show="wAuto=0">
+<label class="row"><span>Latitude<small>Ex.: -23.5505 (clique com o botão direito no Google Maps para copiar)</small></span><input type="text" inputmode="decimal" data-k="wLat"></label>
+<label class="row"><span>Longitude</span><input type="text" inputmode="decimal" data-k="wLon"></label>
+</div>
+<p class="hint" id="extInfo"></p>
+</section>
+
 <section id="s-sens"><h2>Sensores</h2>
-<p class="hint">O AHT10 costuma ler acima do ambiente porque recebe o calor do ESP-01 e dos LEDs. Meça a temperatura real com um termômetro de confiança, deixe o relógio ligado por pelo menos 30 minutos e calibre. A umidade é recalculada automaticamente para a temperatura corrigida.</p>
+<p class="hint">O AHT10 esquenta com o calor do ESP-01 e dos LEDs. Com um NTC no pino TOUT, longe do calor, a temperatura vem do NTC e a umidade do AHT10 é recalculada para a temperatura real do ar.</p>
+<label class="row"><span>Fonte da temperatura</span><select data-k="tSrc" data-num><option value="0">AHT10</option><option value="1">NTC no TOUT</option></select></label>
+<div data-show="tSrc=1">
+<div class="stats">
+<div class="st"><small>NTC</small><b id="nT">--</b><i id="nInfo"></i></div>
+<div class="st"><small>AHT10 (aquecido)</small><b id="aT">--</b></div>
+</div>
+<label class="row"><span>NTC a 25 °C (Ω)</span><input type="number" min="100" max="1000000" data-k="ntcR25"></label>
+<label class="row"><span>Beta do NTC<small>Geralmente 3950 (veja o anúncio/datasheet)</small></span><input type="number" min="1000" max="10000" data-k="ntcBeta"></label>
+<label class="row"><span>Resistor do divisor (Ω)<small>O TOUT mede no máximo 1,0 V</small></span><input type="number" min="100" max="10000000" data-k="ntcRs"></label>
+<label class="row"><span>Ligação</span><select data-k="ntcGnd" data-num><option value="1">3,3V → resistor → TOUT → NTC → GND</option><option value="0">3,3V → NTC → TOUT → resistor → GND</option></select></label>
+<label class="row"><span>Tensão do divisor (mV)</span><input type="number" min="1000" max="5500" data-k="ntcVcc"></label>
+<label class="row"><span>Fundo de escala do ADC (mV)<small>Normalmente 1000; varia um pouco entre chips</small></span><input type="number" min="500" max="1500" data-k="ntcRef"></label>
+</div>
 <div class="stats">
 <div class="st"><small>Sensor (bruto)</small><b id="cRaw">--</b></div>
 <div class="st"><small>Corrigido</small><b id="cCor">--</b></div>
 </div>
 <div class="row"><span>Temperatura real (°C)</span><input type="number" step="0.1" id="realT"><button onclick="calT()">Calibrar</button></div>
-<div class="row"><span>Umidade real (%)<small>Calibre a temperatura antes</small></span><input type="number" step="0.1" id="realH"><button onclick="calH()">Calibrar</button></div>
 <label class="row"><span>Ajuste de temperatura (°C)</span><input type="number" step="0.1" min="-20" max="20" data-k="tOff"></label>
-<label class="row"><span>Ajuste de umidade (%)</span><input type="number" step="0.1" min="-30" max="30" data-k="hOff"></label>
 <label class="row"><span>Intervalo de leitura (s)<small>Leituras menos frequentes aquecem menos o sensor</small></span><input type="number" min="2" max="600" data-k="sInt"></label>
 </section>
 
@@ -235,16 +257,21 @@ async function status(){
   $('#vDate').textContent=st.date?(st.date+(st.synced?'':' · sem NTP')):'aguardando NTP';
   const t=st.temp!=null,f=cfg.tF;
   $('#vTemp').textContent=t?(f?(st.temp*1.8+32).toFixed(1)+'°F':st.temp.toFixed(1)+'°C'):'--';
-  $('#vTempRaw').textContent=t?'sensor '+st.rawT.toFixed(1)+'°C':'sensor não encontrado';
-  $('#vHumi').textContent=t?st.humi.toFixed(1)+'%':'--';
-  $('#vHumiRaw').textContent=t?'sensor '+st.rawH.toFixed(1)+'%':'';
+  $('#vTempRaw').textContent=t?(st.tSrc?'NTC ':'sensor ')+st.rawT.toFixed(1)+'°C':'sensor não encontrado';
+  const o=st.outT!=null,ago=s=>s<90?'agora':'há '+Math.round(s/60)+' min';
+  $('#vOut').textContent=o?(f?(st.outT*1.8+32).toFixed(1)+'°F':st.outT.toFixed(1)+'°C'):'--';
+  $('#vOutInfo').textContent=o?(st.outCity?st.outCity+' · ':'')+ago(st.outAge):(st.outErr||'aguardando');
+  $('#extInfo').textContent=(st.outLat!=null?`${st.outCity?st.outCity+' · ':''}${st.outLat.toFixed(4)}, ${st.outLon.toFixed(4)}`:'Sem localização')+(o?` · ${st.outT.toFixed(1)} °C · atualizado ${ago(st.outAge)}`:'')+(st.outErr?` · erro: ${st.outErr}`:'');
+  $('#nT').textContent=st.ntcT!=null?st.ntcT.toFixed(1)+'°C':'--';
+  $('#nInfo').textContent='ADC '+st.ntcAdc+(st.ntcR!=null?' · '+(st.ntcR/1000).toFixed(2)+' kΩ':(st.ntcAdc<3?' · sem sinal':' · fora da faixa'));
+  $('#aT').textContent=st.ahtT!=null?st.ahtT.toFixed(1)+'°C':'--';
   $('#vLux').textContent=st.lux!=null?st.lux+' lx':'--';$$('.luxNow').forEach(e=>e.textContent=st.lux??'--');
   $('#vNight').textContent=st.night?'modo noturno':'';
   $('#vBright').textContent=st.bright;$('#vScreen').textContent=st.screen;
   $('#vRssi').textContent=st.connected?st.rssi+' dBm':(st.ap?'portal':'--');
   $('#vIp').textContent=st.connected?st.ip:(st.ap?st.apName:'desconectado');
-  $('#cRaw').textContent=t?st.rawT.toFixed(1)+'°C · '+st.rawH.toFixed(1)+'%':'--';
-  $('#cCor').textContent=t?st.temp.toFixed(1)+'°C · '+st.humi.toFixed(1)+'%':'--';
+  $('#cRaw').textContent=t?st.rawT.toFixed(1)+'°C':'--';
+  $('#cCor').textContent=t?st.temp.toFixed(1)+'°C':'--';
   $('#wifiNow').textContent=st.connected?`Conectado a "${st.ssid}" · ${st.ip} · ${st.rssi} dBm`:(st.ap?`Sem conexão. Portal aberto: ${st.apName} (192.168.4.1)`:'Conectando…');
   $('#mqStat').textContent=st.mqtt?'Conectado ao servidor':'Desconectado';
   $('#sysInfo').textContent=`Versão ${st.ver} · ligado há ${fmtUp(st.uptime)} · memória livre ${(st.heap/1024).toFixed(1)} KB (frag. ${st.frag}%) · firmware ${(st.sketch/1024)|0} KB, espaço p/ OTA ${(st.free/1024)|0} KB · último reset: ${st.reset}`;
@@ -252,8 +279,6 @@ async function status(){
  setTimeout(status,2000)}
 function calT(){const r=parseFloat($('#realT').value);if(isNaN(r)||st.rawT==null)return toast('Informe a temperatura real');
  const e=$('[data-k=tOff]');e.value=(r-st.rawT).toFixed(1);e.dispatchEvent(new Event('input',{bubbles:true}));toast('Ajuste aplicado. Clique em Salvar.')}
-function calH(){const r=parseFloat($('#realH').value);if(isNaN(r)||st.humi==null)return toast('Informe a umidade real');
- const e=$('[data-k=hOff]');const base=st.humi-(+e.value);e.value=(r-base).toFixed(1);e.dispatchEvent(new Event('input',{bubbles:true}));toast('Ajuste aplicado. Clique em Salvar.')}
 async function scan(){const n=$('#nets');n.textContent='Procurando…';
  for(let i=0;i<20;i++){const r=await api('/api/scan').catch(()=>({}));
   if(r.list){n.innerHTML='';r.list.sort((a,b)=>b.rssi-a.rssi).forEach(w=>{const b=document.createElement('button');

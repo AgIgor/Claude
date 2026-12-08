@@ -35,14 +35,14 @@ struct Settings {
   bool blinkColon;
 
   // Telas (segundos, 0 = desativada)
-  uint16_t tClock, tTemp, tHumi;
+  uint16_t tClock, tTemp, tOut;   // tOut: temperatura externa (antes umidade)
   uint8_t  transition;
   bool     tempDecimal;   // usa o LED do ":" como ponto decimal
   bool     fahrenheit;
 
   // Cor
   uint8_t  colorMode;
-  uint32_t cClock, cTemp, cHumi;
+  uint32_t cClock, cTemp, cOut;
   uint8_t  rainbowSpeed;  // 1..10
 
   // Brilho
@@ -85,6 +85,8 @@ enum : uint16_t {
   CHG_MQTT = 1 << 3,
   CHG_AUTH = 1 << 4,
   CHG_HOST = 1 << 5,
+  CHG_NTC  = 1 << 6,
+  CHG_WEATHER = 1 << 7,
 };
 
 // Orientação da fita na matriz. Padrão: olhando de frente, começa embaixo à
@@ -101,6 +103,33 @@ struct Layout {
 
 extern Layout L;
 
+// Sensor de temperatura NTC no pino TOUT (ADC, 0..1,0 V no ESP-01)
+enum TempSource : uint8_t { TEMP_AHT = 0, TEMP_NTC = 1 };
+struct NtcCfg {
+  uint32_t magic;
+  uint8_t  source;    // TempSource
+  uint32_t r25;       // resistência do NTC a 25 °C (ohms)
+  uint16_t beta;      // coeficiente Beta
+  uint32_t rSeries;   // resistor do divisor (ohms)
+  bool     toGnd;     // true: 3,3V -> resistor -> TOUT -> NTC -> GND
+  uint16_t vccMv;     // tensão no topo do divisor
+  uint16_t adcRefMv;  // tensão de fundo de escala do ADC (calibração, ~1000)
+  uint32_t crc;
+};
+
+extern NtcCfg N;
+
+// Temperatura externa (Open-Meteo)
+struct WeatherCfg {
+  uint32_t magic;
+  bool     autoLoc;  // localização pelo IP
+  float    lat, lon; // usadas quando autoLoc = false
+  bool     labels;   // mostra "INT"/"EXT" ao entrar nas telas de temperatura
+  uint32_t crc;
+};
+
+extern WeatherCfg W;
+
 namespace Cfg {
   void     load();
   void     saveLayout();
@@ -109,4 +138,9 @@ namespace Cfg {
   void     defaults();
   void     toJson(JsonObject o);
   uint16_t fromJson(JsonObjectConst o);
+
+  // Recuperação: ligar e desligar 3 vezes seguidas (cada vez < 5 s ligado)
+  // apaga a senha de administrador. Retorna true se apagou neste boot.
+  bool     bootRecovery();
+  void     bootStable();  // chamar quando o aparelho ficou ligado tempo suficiente
 }

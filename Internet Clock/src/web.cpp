@@ -5,6 +5,7 @@
 #include "display.h"
 #include "network.h"
 #include "mqtt_client.h"
+#include "weather.h"
 #include <ESP8266WiFi.h>
 #include <ESP8266WebServer.h>
 #include <WiFiUdp.h>
@@ -59,11 +60,26 @@ static void handleStatus() {
   }
   d["synced"] = Net::timeSynced();
 
-  if (Sensors::climateValid()) {
+  if (Sensors::tempValid()) {
     d["temp"] = round1(Sensors::temp());
-    d["humi"] = round1(Sensors::humi());
     d["rawT"] = round1(Sensors::rawTemp());
-    d["rawH"] = round1(Sensors::rawHumi());
+  }
+  if (Weather::valid()) {
+    d["outT"] = round1(Weather::temp());
+    d["outAge"] = Weather::age();
+  }
+  if (!isnan(Weather::lat())) {
+    d["outLat"] = Weather::lat();
+    d["outLon"] = Weather::lon();
+  }
+  d["outCity"] = Weather::city();
+  d["outErr"] = Weather::error();
+  if (Sensors::ahtValid()) d["ahtT"] = round1(Sensors::ahtTemp());
+  d["tSrc"] = N.source;
+  d["ntcAdc"] = Sensors::ntcAdc();
+  if (Sensors::ntcValid()) {
+    d["ntcT"] = round1(Sensors::ntcTemp());
+    d["ntcR"] = lroundf(Sensors::ntcOhms());
   }
   if (Sensors::luxValid()) d["lux"] = round1(Sensors::lux());
   d["bright"] = Display::brightness();
@@ -106,6 +122,7 @@ static void handleConfigPost() {
 
   if (chg & CHG_TIME) Net::applyTime();
   if (chg & CHG_MQTT) Mqtt::reconfigure();
+  if (chg & CHG_WEATHER) Weather::refresh();
   if (chg & CHG_AUTH) {
     Net::applyAuth();
   }

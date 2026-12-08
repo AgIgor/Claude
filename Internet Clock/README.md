@@ -42,16 +42,27 @@ O que o display mostra enquanto não há hora: cometa **vermelho** contornando a
 ## Página web
 
 - **Matriz**: orientação da fita e testes.
-- **Telas**: tempo de relógio, temperatura e umidade; transição (fade/varredura); 12/24 h; dois-pontos piscando; casa decimal (`23.5°`, `65.4%`); °F.
+- **Telas**: tempo de relógio, temperatura interna e externa; transição (fade/varredura); 12/24 h; dois-pontos piscando; casa decimal (`23.5°`); °F.
 - **Cores**: cor fixa por tela, arco-íris ou arco-íris em degradê.
 - **Brilho**: automático pelo BH1750 com mínimo/máximo e faixa de lux (curva logarítmica e transição suave), ou manual.
 - **Modo noturno**: pelo sensor de luz ou por horário, com cor e brilho próprios e opção de mostrar só o relógio.
 - **Hora**: fuso horário com horário de verão automático (strings POSIX) e servidor NTP.
-- **Sensores**: calibração de temperatura e umidade.
+- **Externa**: localização da temperatura externa.
+- **Sensores**: fonte da temperatura interna (AHT10 ou NTC) e calibração.
 - **MQTT**: opcional.
 - **Sistema**: nome na rede, senha de administrador, OTA, reiniciar, restaurar padrão.
 
 As mudanças são pré-visualizadas no display na hora. Elas só ficam gravadas depois de clicar em **Salvar**.
+
+## Esqueci a senha de administrador
+
+O usuário é `admin`. Para apagar a senha sem a página:
+
+1. Ligue o relógio e desligue em menos de 5 s.
+2. Repita mais uma vez.
+3. Ligue pela terceira vez e deixe ligado: a matriz inteira acende em arco-íris por 4 s, sinal de que a senha foi apagada.
+
+Depois disso a página abre sem senha. Defina uma nova em **Sistema**, se quiser.
 
 ## Atualização OTA
 
@@ -69,16 +80,35 @@ O AHT10 lê acima da temperatura ambiente porque fica perto do ESP-01 (o rádio 
 3. Aplica um ajuste de calibração em °C.
 4. **Recalcula a umidade para a temperatura corrigida** (fórmula de Magnus). Se o sensor está 3 °C mais quente que o ar, a umidade relativa lida fica vários pontos abaixo da real, e o simples offset de temperatura não corrigiria isso.
 
-Para calibrar: deixe o relógio ligado por 30 min ou mais, meça a temperatura com um termômetro confiável perto do relógio, digite o valor em **Sensores → Temperatura real** e clique em *Calibrar*, depois em *Salvar*. Faça o mesmo com a umidade se tiver um higrômetro de referência.
+Para calibrar: deixe o relógio ligado por 30 min ou mais, meça a temperatura com um termômetro confiável perto do relógio, digite o valor em **Sensores → Temperatura real** e clique em *Calibrar*, depois em *Salvar*.
 
 A melhor correção é física: afaste o AHT10 do ESP-01 e do regulador de tensão, de preferência fora da caixa ou numa área ventilada separada, com furos.
+
+### Temperatura externa
+
+A tela **EXT** mostra a temperatura do ar na sua região, pela [Open-Meteo](https://open-meteo.com) (gratuita, sem cadastro, atualizada a cada 15 min). A localização vem do IP (ip-api.com) ou de coordenadas informadas em **Externa** na página.
+
+Para diferenciar as telas: ao entrar em cada tela de temperatura aparece por 1 s **INT** (interna, sensor do relógio) ou **EXT** (externa, internet). No modo de cor fixa cada uma tem a sua cor. O rótulo pode ser desligado em **Telas**.
+
+### NTC no pino TOUT
+
+O ESP-01 lê um NTC pelo pino TOUT (ADC de 0 a 1,0 V). Como o NTC fica num cabo, longe do ESP e dos LEDs, ele mede o ar de verdade. A umidade continua vindo do AHT10 e é recalculada para a temperatura do NTC.
+
+Ligação padrão (NTC 10 kΩ, Beta 3950):
+
+```
+3,3V ── 100 kΩ ──┬── TOUT
+                 └── NTC 10k ── GND
+```
+
+Com 100 kΩ, o TOUT fica entre 0,1 V (50 °C) e 0,85 V (0 °C), abaixo do limite de 1 V. Se a sua ligação for diferente, ajuste em **Sensores → Fonte da temperatura: NTC no TOUT** (valor do NTC, Beta, resistor, lado da ligação). A página mostra a leitura do ADC e a resistência calculada para conferir. Para ajuste fino, use a calibração com um termômetro de referência.
 
 ## MQTT
 
 Com o tópico base `relogio`:
 
 - `relogio/status`: `online` / `offline` (retido)
-- `relogio/state`: `{"temp":24.1,"humi":55.2,"lux":120,"bright":96,"night":false,"screen":"clock","rssi":-60,"uptime":3600}`
+- `relogio/state`: `{"temp":24.1,"outTemp":19.0,"lux":120,"bright":96,"night":false,"screen":"clock","rssi":-60,"uptime":3600}`
 - `relogio/set`: recebe as mesmas chaves da página, por exemplo:
   - `{"bAuto":false,"bMan":40}`
   - `{"cMode":0,"cClock":"#FF0000"}`

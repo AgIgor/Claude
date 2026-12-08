@@ -2,6 +2,7 @@
 #include "settings.h"
 #include "sensors.h"
 #include "network.h"
+#include "weather.h"
 #include <NeoPixelBus.h>
 #include <time.h>
 #include <sys/time.h>
@@ -72,6 +73,11 @@ static const Glyph FONT[] = {
   {'%', 3, {0b101, 0b001, 0b010, 0b100, 0b101}},
   {'A', 3, {0b010, 0b101, 0b111, 0b101, 0b101}},
   {'P', 3, {0b110, 0b101, 0b110, 0b100, 0b100}},
+  {'I', 3, {0b111, 0b010, 0b010, 0b010, 0b111}},
+  {'N', 3, {0b101, 0b111, 0b111, 0b101, 0b101}},
+  {'T', 3, {0b111, 0b010, 0b010, 0b010, 0b010}},
+  {'E', 3, {0b111, 0b100, 0b110, 0b100, 0b111}},
+  {'X', 3, {0b101, 0b101, 0b010, 0b101, 0b101}},
   {'*', 2, {0b11, 0b11, 0b00, 0b00, 0b00}},  // grau
   {'.', 1, {0, 0, 0, 0, 1}},
   {':', 1, {0, 1, 0, 1, 0}},
@@ -133,7 +139,7 @@ static void perimeter(uint8_t k, uint8_t& x, uint8_t& y) {
 static const uint8_t PERIMETER_LEN = 40;
 
 // ---------- Estado ----------
-enum Screen : uint8_t { SCR_CLOCK = 0, SCR_TEMP = 1, SCR_HUMI = 2, SCR_COUNT = 3 };
+enum Screen : uint8_t { SCR_CLOCK = 0, SCR_TEMP = 1, SCR_OUT = 2, SCR_COUNT = 3 };
 enum Phase : uint8_t { PH_SHOW, PH_OUT, PH_IN };
 
 static uint8_t  screen = SCR_CLOCK;
@@ -156,6 +162,7 @@ static const char* curName = "boot";
 
 static const uint16_t FADE_MS = 300;
 static const uint16_t WIPE_MS = 400;
+static const uint16_t LABEL_MS = 1000;  // "INT"/"EXT" antes do valor
 
 // ---------- Helpers ----------
 
@@ -241,8 +248,8 @@ static bool screenAvailable(uint8_t s) {
   if (night && S.nightClockOnly) return s == SCR_CLOCK;
   switch (s) {
     case SCR_CLOCK: return S.tClock > 0;
-    case SCR_TEMP:  return S.tTemp > 0 && Sensors::climateValid();
-    case SCR_HUMI:  return S.tHumi > 0 && Sensors::climateValid();
+    case SCR_TEMP:  return S.tTemp > 0 && Sensors::tempValid();
+    case SCR_OUT:   return S.tOut > 0 && Weather::valid();
   }
   return false;
 }
@@ -251,7 +258,7 @@ static uint16_t screenDuration(uint8_t s) {
   switch (s) {
     case SCR_CLOCK: return S.tClock;
     case SCR_TEMP:  return S.tTemp;
-    case SCR_HUMI:  return S.tHumi;
+    case SCR_OUT:   return S.tOut;
   }
   return 0;
 }
@@ -285,8 +292,7 @@ static void drawClock() {
   drawText(buf, 0);  // "12:34" ocupa exatamente as 17 colunas
 }
 
-static void drawTemp() {
-  float t = Sensors::temp();
+static void drawTemp(float t) {
   if (S.fahrenheit) t = t * 9.0f / 5.0f + 32.0f;
   char buf[16];
 
@@ -301,19 +307,11 @@ static void drawTemp() {
   drawCentered(buf);
 }
 
-static void drawHumi() {
-  float h = Sensors::humi();
-  char buf[16];
-  int v10 = lroundf(h * 10.0f);
-  if (S.tempDecimal && v10 < 1000) snprintf(buf, sizeof(buf), "%d.%d%%", v10 / 10, v10 % 10);  // "65.4%"
-  else snprintf(buf, sizeof(buf), "%ld%%", lroundf(h));                                         // "65%"
-  drawCentered(buf);
-}
 
 static uint32_t screenColor(uint8_t s) {
   switch (s) {
     case SCR_TEMP: return S.cTemp;
-    case SCR_HUMI: return S.cHumi;
+    case SCR_OUT:  return S.cOut;
     default:       return S.cClock;
   }
 }
@@ -478,9 +476,16 @@ static void renderWaiting(uint32_t now) {
 static void renderScreen(uint32_t now) {
   memset(fb, 0, sizeof(fb));
   switch (screen) {
-    case SCR_TEMP: drawTemp(); break;
-    case SCR_HUMI: drawHumi(); break;
-    default:       drawClock();
+    case SCR_TEMP:
+    case SCR_OUT: {
+      // rótulo ao entrar na tela, para diferenciar interna de externa
+      bool label = W.labels && (phase == PH_IN || (phase == PH_SHOW && now - screenStart < LABEL_MS));
+      if (label) drawCentered(screen == SCR_TEMP ? "INT" : "EXT");
+      else drawTemp(screen == SCR_TEMP ? Sensors::temp() : Weather::temp());
+      break;
+    }
+    default:
+      drawClock();
   }
 
   uint16_t hue = hueNow(now);
@@ -512,7 +517,7 @@ static void renderScreen(uint32_t now) {
     }
   }
 
-  static const char* const NAMES[] = {"clock", "temp", "humi"};
+  static const char* const NAMES[] = {"clock", "temp", "outdoor"};
   curName = NAMES[screen];
 }
 
