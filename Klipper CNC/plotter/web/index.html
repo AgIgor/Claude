@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCB Caneta</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>PCB Caneta</h1>
+  <div id="status" class="status">conectando...</div>
+</header>
+
+<main>
+  <section class="panel" id="file-panel">
+    <h2><span class="n">1</span> Desenho</h2>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".png,.svg,.jpg,.jpeg,image/png,image/svg+xml,image/jpeg">
+      <span id="drop-text">Arraste um PNG ou SVG da camada de cobre, ou clique para escolher</span>
+    </label>
+    <div class="grid">
+      <label>Largura (mm)<input type="number" id="width" step="0.1" min="1"></label>
+      <label>Altura (mm)<input type="number" id="height" step="0.1" min="1" disabled></label>
+      <label class="check"><input type="checkbox" id="mirror"> Espelhar (face de baixo)</label>
+      <label class="check"><input type="checkbox" id="invert"> Inverter cores</label>
+    </div>
+    <details>
+      <summary>Caneta</summary>
+      <div class="grid">
+        <label>Ponta (mm)<input type="number" id="pen" step="0.05" min="0.1" value="0.5"></label>
+        <label>Sobreposição (%)<input type="number" id="overlap" step="5" min="0" max="50" value="20"></label>
+        <label>Pressão na mola (mm)<input type="number" id="press" step="0.1" min="0" value="0.5"></label>
+        <label>Levantar (mm)<input type="number" id="lift" step="0.1" min="0.5" value="1.5"></label>
+        <label>Desenhando (mm/min)<input type="number" id="drawFeed" step="100" min="100" value="1200"></label>
+        <label>Deslocando (mm/min)<input type="number" id="travelFeed" step="100" min="100" value="3000"></label>
+      </div>
+    </details>
+    <div id="summary" class="summary"></div>
+  </section>
+
+  <section class="panel preview-panel">
+    <canvas id="preview" width="800" height="600"></canvas>
+    <p class="legend"><span class="sw copper"></span>cobre <span class="sw ink"></span>caneta
+      <span class="sw travel"></span>deslocamento <span class="sw origin"></span>zero (canto inferior esquerdo)</p>
+  </section>
+
+  <section class="panel" id="machine-panel">
+    <h2><span class="n">2</span> Máquina</h2>
+    <div class="row">
+      <button id="btn-pen-mode" class="primary">Modo caneta</button>
+      <button id="btn-print-mode">Voltar a impressora</button>
+      <button id="btn-home">Home (G28)</button>
+    </div>
+
+    <h3>Posicionar a caneta no canto da placa</h3>
+    <div class="jog">
+      <div class="pad">
+        <button data-jog="Y" data-dir="1">Y+</button>
+        <button data-jog="X" data-dir="-1">X−</button>
+        <button data-jog="X" data-dir="1">X+</button>
+        <button data-jog="Y" data-dir="-1">Y−</button>
+      </div>
+      <div class="zpad">
+        <button data-jog="Z" data-dir="1">Z+</button>
+        <button data-jog="Z" data-dir="-1">Z−</button>
+      </div>
+      <div class="steps" id="steps">
+        <label><input type="radio" name="step" value="0.1"> 0,1</label>
+        <label><input type="radio" name="step" value="1" checked> 1</label>
+        <label><input type="radio" name="step" value="10"> 10</label>
+        <span>mm</span>
+      </div>
+    </div>
+    <div class="row">
+      <button id="btn-zero-xy">Zerar XY aqui</button>
+      <button id="btn-zero-z">Zerar Z aqui (ponta encostando)</button>
+      <button id="btn-goto-zero">Ir ao zero</button>
+    </div>
+    <p id="position" class="muted"></p>
+
+    <h3><span class="n">3</span> Desenhar</h3>
+    <label class="check"><input type="checkbox" id="air"> Ensaio no ar (caneta 5 mm acima)</label>
+    <div class="row">
+      <button id="btn-send" class="primary">Enviar e desenhar</button>
+      <button id="btn-download">Baixar G-code</button>
+    </div>
+    <ul id="checklist" class="checklist"></ul>
+    <div class="row">
+      <button id="btn-pause">Pausar</button>
+      <button id="btn-resume">Retomar</button>
+      <button id="btn-cancel" class="danger">Cancelar</button>
+    </div>
+    <div id="log" class="log"></div>
+  </section>
+</main>
+
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

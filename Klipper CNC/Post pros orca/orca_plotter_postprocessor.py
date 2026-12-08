@@ -163,6 +163,75 @@ def stroke_points(stroke):
     return points
 
 
+def travel_length(strokes, start):
+    total, position = 0.0, start
+    for stroke in strokes:
+        total += math.dist(position, stroke[0][1:3])
+        position = stroke_points(stroke)[-1]
+    return total
+
+
+def order_strokes(strokes, start, cell=5.0):
+    """Ordem gulosa pelo inicio mais proximo.
+
+    Tracos so de retas podem ser invertidos; contornos fechados podem comecar
+    em qualquer vertice. Arcos ficam no sentido original.
+    """
+    def key(x, y):
+        return int(x // cell), int(y // cell)
+
+    closed = []
+    grid = {}
+    for index, stroke in enumerate(strokes):
+        lines = all(segment[0] == "L" for segment in stroke)
+        is_closed = lines and len(stroke) > 2 and math.dist(stroke[0][1:3], stroke[-1][1:3]) < 1e-6
+        closed.append(is_closed)
+        if is_closed:
+            entries = range(len(stroke) - 1)
+        else:
+            entries = (0, len(stroke) - 1) if lines and len(stroke) > 1 else (0,)
+        for vertex in entries:
+            grid.setdefault(key(*stroke[vertex][1:3]), []).append((index, vertex))
+
+    keys = list(grid)
+    used = [False] * len(strokes)
+
+    def nearest(x, y):
+        cx, cy = key(x, y)
+        reach = max(max(abs(gx - cx), abs(gy - cy)) for gx, gy in keys) + 1
+        best, best_dist = None, math.inf
+        for ring in range(reach + 1):
+            if best and best_dist <= (ring - 1) * cell:
+                break
+            for gx in range(cx - ring, cx + ring + 1):
+                rows = range(cy - ring, cy + ring + 1) if abs(gx - cx) == ring else (cy - ring, cy + ring)
+                for gy in rows:
+                    entries = grid.get((gx, gy))
+                    if not entries:
+                        continue
+                    entries[:] = [entry for entry in entries if not used[entry[0]]]
+                    for index, vertex in entries:
+                        distance = math.dist((x, y), strokes[index][vertex][1:3])
+                        if distance < best_dist:
+                            best, best_dist = (index, vertex), distance
+        return best
+
+    ordered, position = [], start
+    for _ in strokes:
+        index, vertex = nearest(*position)
+        used[index] = True
+        stroke = strokes[index]
+        if vertex == 0:
+            chosen = stroke
+        elif closed[index]:
+            chosen = stroke[vertex:] + stroke[1:vertex + 1]
+        else:
+            chosen = stroke[::-1]
+        ordered.append(chosen)
+        position = stroke_points(chosen)[-1]
+    return ordered
+
+
 def build_output(strokes, args):
     points = [point for stroke in strokes for point in stroke_points(stroke)]
     min_x = min(point[0] for point in points)
@@ -196,8 +265,9 @@ def build_output(strokes, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("arquivo", help="G-code do Orca; e substituido pelo resultado")
-    parser.add_argument("--pen-up", type=float, default=1.0, help="mm acima de Z0")
-    parser.add_argument("--pen-down", type=float, default=0.0, help="Z do desenho, em mm")
+    parser.add_argument("--pen-up", type=float, default=1.5, help="mm acima de Z0")
+    parser.add_argument("--pen-down", type=float, default=-0.5,
+                        help="Z do desenho; negativo comprime a mola da caneta")
     parser.add_argument("--draw-feed", type=float, default=1200, help="mm/min desenhando")
     parser.add_argument("--travel-feed", type=float, default=3000, help="mm/min com a caneta no alto")
     parser.add_argument("--z-feed", type=float, default=600, help="mm/min subindo e descendo")
@@ -208,6 +278,11 @@ def main():
         with open(args.arquivo, encoding="utf-8", errors="replace") as source:
             lines = source.read().splitlines()
         strokes = reader.read(lines)
+        points = [point for stroke in strokes for point in stroke_points(stroke)]
+        start = (min(p[0] for p in points), min(p[1] for p in points))
+        travel_before = travel_length(strokes, start)
+        strokes = order_strokes(strokes, start)
+        travel_after = travel_length(strokes, start)
         output, width, height = build_output(strokes, args)
         temporary = args.arquivo + ".tmp"
         with open(temporary, "w", encoding="utf-8", newline="\n") as target:
@@ -220,6 +295,7 @@ def main():
     if reader.ignored_layers:
         print("AVISO: o modelo tem mais de uma camada; so a primeira foi desenhada")
     print(f"{len(strokes)} tracos, {width:.2f} x {height:.2f} mm: {args.arquivo}")
+    print(f"deslocamento com a caneta no alto: {travel_before:.0f} mm -> {travel_after:.0f} mm")
     return 0
 
 

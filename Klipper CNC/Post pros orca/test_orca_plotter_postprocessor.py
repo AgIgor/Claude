@@ -1,7 +1,8 @@
 import argparse
 import unittest
 
-from orca_plotter_postprocessor import ConversionError, OrcaReader, build_output
+from orca_plotter_postprocessor import (ConversionError, OrcaReader, build_output, order_strokes,
+                                        travel_length)
 
 SETTINGS = argparse.Namespace(pen_up=1.0, pen_down=0.0, draw_feed=1200,
                               travel_feed=3000, z_feed=600)
@@ -72,6 +73,24 @@ G1 X70 E1
     def test_arc_bounds_cross_the_quadrant(self):
         out = convert("M83\nG1 Z.2\nG1 X10 Y0\nG3 X-10 Y0 I-10 J0 E1")
         self.assertIn("YMAX=10", out[1])
+
+    def test_ordering_reverses_and_rotates_to_cut_travel(self):
+        strokes = [
+            [("L", 0, 0), ("L", 1, 0)],
+            [("L", 50, 0), ("L", 2, 0)],                       # melhor invertido
+            [("L", 60, 10), ("L", 60, 20), ("L", 51, 20), ("L", 51, 10), ("L", 60, 10)],
+        ]
+        ordered = order_strokes(strokes, (0, 0))
+        self.assertEqual(ordered[1][0][1:], (2, 0))
+        self.assertEqual(ordered[2][0][1:], (51, 10))           # contorno comeca no vertice mais perto
+        self.assertEqual(ordered[2][0], ordered[2][-1])         # e continua fechado
+        self.assertLess(travel_length(ordered, (0, 0)), travel_length(strokes, (0, 0)))
+
+    def test_arc_strokes_keep_their_direction(self):
+        strokes = [[("L", 10, 0), ("G3", -10, 0, -10, 0)], [("L", -9, 0), ("L", -20, 0)]]
+        ordered = order_strokes(strokes, (-20, 0))
+        arc = next(s for s in ordered if s[-1][0] == "G3")
+        self.assertEqual(arc[0][1:], (10, 0))
 
     def test_rejections(self):
         for name, text in {

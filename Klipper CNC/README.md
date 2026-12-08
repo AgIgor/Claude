@@ -3,8 +3,10 @@
 Desenho com caneta e fresagem de PCB na Ender 3 V3 SE com Klipper, mantendo a
 função de impressora.
 
-O desenho com caneta usa o mesmo modo CNC, sem spindle nem malha. O passo a
-passo está em [Post pros orca/SETUP_ORCA.md](Post%20pros%20orca/SETUP_ORCA.md).
+O desenho com caneta usa o mesmo modo CNC, sem spindle nem malha. O jeito
+principal é o programa [PCB Caneta](plotter/README.md): abre PNG ou SVG, mostra a
+prévia, controla a máquina e envia o trabalho. O caminho pelo OrcaSlicer continua
+em [Post pros orca/SETUP_ORCA.md](Post%20pros%20orca/SETUP_ORCA.md).
 
 A máquina sempre liga em modo impressora. `CNC_MODE` ativa a fresagem e
 `PRINT_MODE` volta com `RESTART`, que recarrega tudo do `printer.cfg`.
@@ -18,6 +20,7 @@ A máquina sempre liga em modo impressora. `CNC_MODE` ativa a fresagem e
 | `config/printer.cfg` | Inclui `cnc.cfg` e usa `resolution: 0.1` em `[gcode_arcs]` |
 | `tools/pcb2klipper.py` | Converte o G-code de CAM para o Klipper |
 | `tools/test_pcb2klipper.py` | Testes do conversor |
+| `plotter/` | PCB Caneta: PNG/SVG para caneta, com controle da máquina |
 | `Post pros orca/orca_plotter_postprocessor.py` | Converte o G-code do Orca para desenho com caneta |
 
 O backup anterior ao modo CNC está na impressora, em `config/backup_pre_cnc/`.
@@ -51,7 +54,8 @@ acima de 1000 mm/min interrompem a conversão. Use `--help` para ver as opções
 
 1. `CNC_MODE`
 2. `G28` sem fresa no mandril. O Z desce até o CR Touch acionar, com o bico a
-   cerca de 2,3 mm da superfície, e uma fresa saliente bateria.
+   cerca de 2,3 mm da superfície, e uma fresa saliente bateria. A caneta com
+   mola pode ficar montada.
 3. Leve a ponta do spindle ao canto inferior esquerdo da placa e use `CNC_ZERO_XY`.
 4. `CNC_MESH W=<largura> H=<altura>`, com as medidas da placa em mm.
 5. Coloque a fresa, encoste no cobre e use `CNC_ZERO_Z`.
