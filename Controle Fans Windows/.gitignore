@@ -1,0 +1,4 @@
+firmware/.pio/
+app/bin/
+app/obj/
+dist/
