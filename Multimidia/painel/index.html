@@ -1,0 +1,1598 @@
+<title>Painel do Carro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Semi+Condensed:wght@300;500;700&family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+/* O painel é desenhado num canvas só: uma camada pronta com o que não muda (fundo, escalas, ícones apagados),
+   outra com tudo aceso, e a cada quadro só se recorta a parte acesa e se escrevem os números.
+   Ajustes, editor e contador de FPS ficam por cima, em HTML. */
+:root {
+  --bg: #04060a;
+  --face: #0a0f17;
+  --line: #1a2330;
+  --ink: #e8eef6;
+  --dim: #5d6b7e;
+  --arc: #2f8cff;
+  --edit: #ffd84a;
+  --f-num: "Saira Semi Condensed", "sans-serif-condensed", "Roboto Condensed", "Arial Narrow", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); overflow: hidden; font-family: var(--f-num);
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: none; }
+
+#palco { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; overflow: hidden; transform: translate(-50%, -50%); }
+#tela { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+
+#btn-ajustes { position: absolute; right: 18px; bottom: 16px; width: 52px; height: 52px; border-radius: 50%;
+  border: 1px solid var(--line); background: transparent; color: var(--dim); cursor: pointer; padding: 12px; z-index: 5; opacity: .7; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--arc); outline-offset: 2px; }
+button { font: inherit; font-size: 20px; padding: 12px 20px; border-radius: 12px; border: 1px solid var(--line);
+  background: #111824; color: var(--ink); cursor: pointer; }
+button.sel { border-color: var(--arc); color: var(--arc); }
+#editor { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 6; display: flex; gap: 8px; align-items: center;
+  background: var(--face); border: 1px solid var(--edit); border-radius: 16px; padding: 8px 10px; }
+#editor span { color: var(--edit); font-size: 18px; padding: 0 8px; min-width: 150px; }
+#editor button { padding: 10px 16px; font-size: 19px; }
+#editor button:disabled { opacity: .35; cursor: default; }
+.folha { position: absolute; inset: 0; background: rgba(2,4,8,.85); display: flex; align-items: center; justify-content: center; z-index: 7; }
+.folha > div { width: 640px; max-height: calc(100% - 40px); overflow-y: auto; box-sizing: border-box; background: var(--face);
+  border: 1px solid var(--line); border-radius: 20px; padding: 26px 30px; display: flex; flex-direction: column; gap: 14px; font-size: 20px; touch-action: pan-y; }
+.folha h2 { margin: 0; font-size: 30px; font-weight: 500; }
+.grupo { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.folha input { font: inherit; font-size: 20px; flex: 1; min-width: 0; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.folha code { font-size: 16px; color: var(--dim); }
+.folha p { margin: 0; color: var(--dim); font-size: 17px; }
+.rotulo { font-size: 15px; color: var(--dim); letter-spacing: 3px; text-transform: uppercase; }
+#fps { position: absolute; left: 8px; top: 4px; z-index: 9; font-size: 13px; color: var(--dim); letter-spacing: .5px; pointer-events: none; }
+/* teclado na tela: a janela de ajustes sobe para a metade de cima */
+.folha.teclado { align-items: flex-start; }
+.folha.teclado > div { max-height: 42%; margin-top: 8px; }
+.amostra { width: 18px; height: 18px; border-radius: 50%; display: inline-block; vertical-align: -3px; margin-right: 8px; }
+</style>
+
+<div id="palco">
+  <canvas id="tela" aria-label="Painel de instrumentos"></canvas>
+  <div id="fps" hidden></div>
+
+  <button id="btn-ajustes" aria-label="Ajustes">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>
+  </button>
+
+  <div id="editor" hidden>
+    <span id="ed-nome">Toque numa peça</span>
+    <button id="ed-menos" aria-label="Diminuir">−</button>
+    <button id="ed-mais" aria-label="Aumentar">+</button>
+    <button id="ed-ocultar">Ocultar</button>
+    <button id="ed-restaurar">Restaurar modelo</button>
+    <button id="ed-ok" class="sel">Concluir</button>
+  </div>
+
+  <div class="folha" id="folha" hidden>
+    <div role="dialog" aria-labelledby="folha-t">
+      <h2 id="folha-t">Ajustes do painel</h2>
+      <span class="rotulo">Modelo</span>
+      <div class="grupo" id="g-modelos"></div>
+      <span class="rotulo">Cores</span>
+      <div class="grupo" id="g-cores"></div>
+      <span class="rotulo">Sons</span>
+      <div class="grupo"><button id="s-liga">Ligado</button><button id="s-desl">Desligado</button><button id="s-ouvir">Ouvir</button></div>
+      <div class="grupo" id="g-vol"><span>Volume</span><button data-v="0.3">Baixo</button><button data-v="0.6">Médio</button><button data-v="1">Alto</button></div>
+      <div id="g-saida" hidden>
+        <div class="grupo"><span>Saída</span><button data-o="nav">Navegação</button><button data-o="midia">Mídia</button><button data-o="alarme">Alarme</button><button data-o="notif">Notificação</button><button data-o="sistema">Sistema</button><button data-o="chamada">Chamada</button></div>
+        <p>Toque em cada uma e veja qual sai nos alto-falantes do carro.</p>
+        <div class="grupo" id="g-manter"><span>Manter amplificador ligado</span><button data-m="nao">Não</button><button data-m="silencio">Sinal mudo</button><button data-m="midia">Como player de música</button></div>
+        <p>Use quando o som só sai com o rádio ligado. "Como player de música" desliga o rádio enquanto o painel estiver na tela.</p>
+      </div>
+      <div class="grupo" id="g-tipo-seta"><span>Seta</span><button data-s="rele">Tic-tac</button><button data-s="suave">Bipe</button></div>
+      <div class="grupo"><button id="b-editar">Editar layout</button><button id="b-teste">Testar luzes</button><button id="b-trip">Zerar parcial</button><button id="b-fps">FPS</button></div>
+      <span class="rotulo">Fonte dos sinais</span>
+      <div class="grupo"><button id="f-demo">Demonstração</button><button id="f-esp">Carro</button></div>
+      <div id="g-fontes" hidden>
+        <div class="grupo" id="g-fvel"><span>Velocidade</span><button data-f="esp">ESP32</button><button data-f="gps">GPS</button><button data-f="auto">Automático</button></div>
+        <div class="grupo" id="g-fdist"><span>Odômetro e parcial</span><button data-f="esp">ESP32</button><button data-f="gps">GPS</button></div>
+        <div class="grupo"><span>Acertar odômetro</span><input id="odo-novo" type="text" inputmode="decimal" placeholder="km"><button id="b-odo">Acertar</button></div>
+        <div class="grupo" id="g-ften"><span>Bateria</span><button data-f="esp">ESP32</button><button data-f="mm">Multimídia</button></div>
+        <div id="g-mm" hidden>
+          <p id="mm-txt"></p>
+          <div class="grupo" id="g-mm-lista"></div>
+          <div class="grupo"><span>Tensão real</span><input id="mm-real" type="text" inputmode="decimal" placeholder="12,6"><button id="b-mm-cal">Calibrar</button></div>
+        </div>
+        <p id="gps-txt"></p>
+        <p>Automático usa o ESP32 quando chegam pulsos do sensor de velocidade, e o GPS quando não chegam.</p>
+      </div>
+      <span class="rotulo">ESP32 pelo Wi-Fi (opcional)</span>
+      <div class="grupo"><input id="ws-end" type="text" spellcheck="false" placeholder="ws://192.168.4.1:81/"><button id="ws-ligar">Conectar</button></div>
+      <p>Pelo cabo USB os dados chegam sozinhos. O ESP32 manda uma linha JSON por leitura, por exemplo <code>{"vel":62,"rpm":2100,"seta_e":1}</code></p>
+      <div id="g-auto" hidden>
+        <span class="rotulo">Abrir ao ligar o carro</span>
+        <div class="grupo"><span id="auto-txt"></span><button id="b-auto">Permitir</button></div>
+      </div>
+      <div id="g-ota" hidden>
+        <span class="rotulo">Atualização pela rede</span>
+        <p id="ota-txt"></p>
+        <div class="grupo"><input id="ota-url" type="text" spellcheck="false" placeholder="http://192.168.15.99:8000/"><button id="b-ota">Procurar</button></div>
+        <div class="grupo"><button id="b-ota-app" hidden>Instalar app novo</button></div>
+      </div>
+      <div class="grupo"><button id="b-fechar" class="sel">Fechar</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const ponte = window.AndroidPainel || null; // existe só dentro do app
+const ler = (k, p) => { try { const v = localStorage.getItem(k); return v == null ? p : v; } catch (e) { return p; } };
+const gravar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const num1 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const num0 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
+
+// ---------- Ícones (24x24), viram imagens para o canvas ----------
+const LAMPADA = 'M12.5 5C18 5 21.5 8 21.5 12S18 19 12.5 19Z';
+const ICONES = {
+  lanterna: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M10 7C6.6 7 4.8 9 4.8 12s1.8 5 5.2 5ZM14 7c3.4 0 5.2 2 5.2 5s-1.8 5-5.2 5Z"/><path d="M3.4 7.6 1.2 6.2M2.8 12H.8M3.4 16.4l-2.2 1.4M20.6 7.6l2.2-1.4M21.2 12h2M20.6 16.4l2.2 1.4"/></g>`,
+  farol: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="${LAMPADA}"/><path d="M10.5 7 3 9.2M10.5 11.5 3 13.7M10.5 16 3 18.2"/></g>`,
+  alto: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="${LAMPADA}" fill="currentColor"/><path d="M10.5 7.5H2.5M10.5 12H2.5M10.5 16.5H2.5"/></g>`,
+  neblina: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="${LAMPADA}"/><path d="M10.5 8 3 8M10.5 12H3M10.5 16H3"/><path d="M7.2 4.5c-1.6 2.5 1.6 4.5 0 7.5s1.6 5 0 7.5"/></g>`,
+  freio: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6.6"/><path d="M4.2 6.5a9.5 9.5 0 0 0 0 11M19.8 6.5a9.5 9.5 0 0 1 0 11M12 8.4v4.6"/><circle cx="12" cy="15.7" r=".6" fill="currentColor"/></g>`,
+  oleo: `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10h8.5l5-3 2 1-6 8H6.5Q5 16 5 14.5Z"/><path d="M8 10V8h3.5v2M5 11.2 1.8 9.4"/><path d="M20.4 12.2c0 1-1.1 1.9-1.1 2.7a1.1 1.1 0 0 0 2.2 0c0-.8-1.1-1.7-1.1-2.7Z" fill="currentColor"/></g>`,
+  bateria: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="2.5" y="7" width="19" height="12.5" rx="1.5"/><path d="M6 13.2h4M14 13.2h4M16 11.2v4"/><path d="M5.5 7V4.8h3.5V7M15 7V4.8h3.5V7" fill="currentColor"/></g>`,
+  motor: `<g fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M6.5 8.5h7.5l2 2h2V9h2.5v8.5H18V16h-2l-2 2.5H8.5l-2-2.5H5v2H3v-8h2v2h1.5Z"/><path d="M9.5 8.5V6M7.5 6h4.5"/></g>`,
+  temp: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v11.5M13 5.5h2.5M13 8.5h2.5M13 11.5h2.5"/><circle cx="12" cy="16.5" r="2.6" fill="currentColor"/><path d="M2.5 21.5q2.4-1.4 4.8 0t4.8 0 4.8 0 4.8 0"/></g>`,
+  abs: `<g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="7.2"/><path d="M3.8 6.2a10 10 0 0 0 0 11.6M20.2 6.2a10 10 0 0 1 0 11.6"/></g><text x="12" y="14.4" text-anchor="middle" font-size="6.6" font-weight="700" fill="currentColor" font-family="Arial, sans-serif">ABS</text>`,
+  cinto: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="4.4" r="2.1"/><path d="M6.5 21.5V12q0-3.5 3.5-3.5h1.5Q15 8.5 15 12v3.5h3.5L20 21.5"/><path d="M7 9.5 15.5 18" stroke-width="2.6"/></g>`,
+  porta: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6q2.5 0 2.5 2.5v13q0 2.5-2.5 2.5H9q-2.5 0-2.5-2.5v-13Q6.5 3 9 3Z"/><path d="M8.5 7.5h7M8.5 16.5h7M6.5 9.5 2.5 13"/></g>`,
+  comb: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="4" y="4" width="10" height="17" rx="1"/><rect x="6.5" y="6.5" width="5" height="4" fill="currentColor" stroke="none"/><path d="M14 9h2.5Q18 9 18 10.5V17q0 1.5 1.5 1.5T21 17V8l-2.5-2.5M2.5 21h13"/></g>`,
+  vel: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.2 18a9 9 0 1 1 15.6 0"/><path d="M12 14.5 16 9"/><circle cx="12" cy="14.5" r="1.5" fill="currentColor"/><path d="M5.8 12.5h1.6M12 6.4V8M18.2 12.5h-1.6M7.6 8.1l1.1 1.1"/></g>`,
+  odo: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8.5 3 4 21M15.5 3 20 21M12 4v2.6M12 10v3M12 16.5v3.5"/></g>`,
+  trip: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 21V3.5M5.5 4h11.5l-2.6 4 2.6 4H5.5"/></g>`,
+  ext: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 4.5a2 2 0 0 1 4 0v9.2a3.6 3.6 0 1 1-4 0Z"/><circle cx="9" cy="16.6" r="1.4" fill="currentColor"/><circle cx="18" cy="7" r="2.4"/><path d="M18 2.2v1M18 10.8v1M13.2 7h1M21.8 7h1"/></g>`,
+  folha: `<g stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19C4 10 10 4.5 20 4c.5 10-5 16-13.5 15Z" fill="currentColor" fill-opacity=".3"/><path d="M5 19c3-5 6.5-8 11-10.5" fill="none"/></g>`,
+};
+Object.assign(ICONES, {
+  setaE: `<path d="M3 12 11 4v5h10v6H11v5Z" fill="currentColor"/>`,
+  setaD: `<path d="M21 12 13 4v5H3v6h10v5Z" fill="currentColor"/>`,
+  alerta: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 22 20H2Z"/><path d="M12 10 16 17H8Z"/></g>`,
+  ignicao: `<g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.5 6.5a8 8 0 1 0 11 0"/></g>`,
+});
+const CURTO = { freio: 'Freio de mão', oleo: 'Óleo', bateria: 'Bateria', temp: 'Temperatura', motor: 'Injeção', abs: 'ABS', comb: 'Reserva', cinto: 'Cinto', porta: 'Porta' };
+const NOMES = { lanterna: 'Lanterna', farol: 'Farol baixo', alto: 'Farol alto', neblina: 'Neblina', freio: 'Freio', oleo: 'Pressão do óleo',
+  bateria: 'Carga da bateria', temp: 'Temperatura do motor', motor: 'Injeção', abs: 'ABS', comb: 'Reserva', cinto: 'Cinto', porta: 'Porta aberta' };
+const COR_LUZ = { seta_e: 'verde', seta_d: 'verde', alerta: 'vermelho', ignicao: 'verde', lanterna: 'verde', farol: 'verde', alto: 'azul', neblina: 'verde', freio: 'vermelho', oleo: 'vermelho', bateria: 'vermelho',
+  temp: 'vermelho', motor: 'ambar', abs: 'ambar', comb: 'ambar', cinto: 'vermelho', porta: 'vermelho' };
+const FAROIS = ['lanterna', 'farol', 'alto', 'neblina'];
+const AVISOS = ['freio', 'oleo', 'bateria', 'temp', 'motor', 'abs', 'comb', 'cinto', 'porta'];
+
+// ---------- Cores ----------
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgba = (h, a) => { const [r, g, b] = hexRgb(h); return `rgba(${r},${g},${b},${a})`; };
+const misturar = (a, b, t) => { const x = hexRgb(a), y = hexRgb(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+const BASE = { bg: '#04060a', ink: '#eef3fa', txt2: '#b9c5d4', dim: '#5d6b7e', apagado: '#1d2633', trilho: '#121a25', trilho2: '#19222e',
+  linha: '#1c2735', cinza: '#8b96a5', vermelho2: '#ff4d4f', verde: '#2fe06a', azul: '#3d8bff', ambar: '#ffb21f', vermelho: '#ff3b30', amarelo: '#ffc61a', edit: '#ffd84a' };
+const CORES = {
+  auto: { nome: 'Do modelo' },
+  azul: { nome: 'Azul', ac: '#2f8cff' },
+  gelo: { nome: 'Gelo', ac: '#8fd0ff' },
+  ambar: { nome: 'Âmbar', ac: '#ffa53a' },
+  rubi: { nome: 'Rubi', ac: '#ff3344' },
+  menta: { nome: 'Menta', ac: '#3dffb0' },
+};
+let T = Object.assign({}, BASE);
+const cor = n => T[n] || n;
+
+// ---------- Ferramentas de desenho ----------
+const RAD = Math.PI / 180;
+const ang = a => (a - 90) * RAD;                           // 0° = topo, sentido horário
+const pt = (rx, ry, a) => [rx * Math.sin(a * RAD), -ry * Math.cos(a * RAD)];
+const FONTES_TXT = {
+  saira: '"Saira Semi Condensed", "sans-serif-condensed", "Roboto Condensed", "Arial Narrow", sans-serif',
+  barlow: '"Barlow Semi Condensed", "Saira Semi Condensed", "sans-serif-condensed", "Roboto Condensed", sans-serif',
+};
+let FONTE = FONTES_TXT.saira, barlow = false;
+// a Barlow tem 400/500/600; a Saira 300/500/700
+const fnt = (px, peso = 500) => `${barlow ? (peso >= 700 ? 600 : peso <= 300 ? 400 : peso) : peso} ${Math.round(px)}px ${FONTE}`;
+let E = 1, K = 1, W = 1280, H = 720, escala = 1;            // E: pixels por unidade do palco; K: encolhe tudo em telas baixas
+function sombra(c, cr, b) { c.shadowColor = cr; c.shadowBlur = b * E * K; }
+function semSombra(c) { c.shadowBlur = 0; c.shadowColor = 'transparent'; }
+function rr(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+function texto(c, t, x, y, px, peso, cr, alinha = 'center') { c.font = fnt(px, peso); c.fillStyle = cr; c.textAlign = alinha; c.textBaseline = 'middle'; c.fillText(t, x, y); }
+// números grandes levemente inclinados; y é o meio dos algarismos
+function inclinado(c, t, x, y, px, peso, cr, alinha = 'center', sk = -0.13) {
+  c.save(); c.translate(x, y); if (sk) c.transform(1, 0, sk, 1, 0, 0);
+  c.font = fnt(px, peso); c.fillStyle = cr; c.textAlign = alinha; c.textBaseline = 'alphabetic'; c.fillText(t, 0, px * .36); c.restore();
+}
+// número com a unidade menor ao lado
+function numUni(c, n, u, x, y, fs, alinha = 'left', cr = T.ink) {
+  c.font = fnt(fs, 500); const wn = c.measureText(n).width, fu = fs * .55, esp = fs * .12;
+  let wu = 0; if (u) { c.font = fnt(fu, 500); wu = c.measureText(u).width + esp; }
+  const x0 = alinha === 'right' ? x - wn - wu : alinha === 'center' ? x - (wn + wu) / 2 : x;
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  c.font = fnt(fs, 500); c.fillStyle = cr; c.fillText(n, x0, y + fs * .36);
+  if (u) { c.font = fnt(fu, 500); c.fillStyle = T.txt2; c.fillText(u, x0 + wn + esp, y + fs * .36); }
+}
+function linhaBrilho(c, x0, y0, x1, y1, cr = T.ac, lw = 2, forca = .9) {
+  c.save(); const g = c.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, rgba(cr, 0)); g.addColorStop(.2, rgba(cr, forca)); g.addColorStop(.8, rgba(cr, forca)); g.addColorStop(1, rgba(cr, 0));
+  c.strokeStyle = g; c.lineWidth = lw; sombra(c, cr, 10); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); c.restore();
+}
+function curvaBrilho(c, x0, y0, cx, cy, x1, y1, cr = T.ac, lw = 2) {
+  c.save(); const g = c.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, rgba(cr, 0)); g.addColorStop(.25, rgba(cr, .95)); g.addColorStop(.75, rgba(cr, .95)); g.addColorStop(1, rgba(cr, 0));
+  c.strokeStyle = g; c.lineWidth = lw; sombra(c, cr, 12); c.beginPath(); c.moveTo(x0, y0); c.quadraticCurveTo(cx, cy, x1, y1); c.stroke(); c.restore();
+}
+function brilhoOval(c, cx, cy, rx, ry, cr, a) {
+  c.save(); c.translate(cx, cy); c.scale(1, ry / rx);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, rgba(cr, a)); g.addColorStop(1, rgba(cr, 0));
+  c.fillStyle = g; c.beginPath(); c.arc(0, 0, rx, 0, 7); c.fill(); c.restore();
+}
+function caixaVidro(c, x, y, w, h, r = 14) {
+  const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(255,255,255,.045)'); g.addColorStop(1, 'rgba(255,255,255,.012)');
+  rr(c, x, y, w, h, r); c.fillStyle = g; c.fill(); c.strokeStyle = rgba(T.ac, .28); c.lineWidth = 1.5; c.stroke();
+}
+// ícone SVG como imagem; quando termina de carregar pede para refazer as camadas
+const sprites = {};
+let sujo = true;
+function sprite(k, cr) {
+  const ch = k + cr; let im = sprites[ch];
+  if (!im) {
+    im = sprites[ch] = new Image();
+    im.onload = () => { sujo = true; };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="128" height="128" color="${cr}">${ICONES[k]}</svg>`);
+  }
+  return im.complete && im.naturalWidth ? im : null;
+}
+function icone(c, k, cr, x, y, t) { const im = sprite(k, cor(cr)); if (im) c.drawImage(im, x - t / 2, y - t / 2, t, t); }
+
+// ---------- Valores mostrados ----------
+const TXT = {
+  vel: v => String(Math.round(v || 0)),
+  rpm: v => num1.format((v || 0) / 1000),
+  temp: v => v == null ? '--' : String(Math.round(v)),
+  comb: v => v == null ? '--' : String(Math.round(v)),
+  tensao: v => v == null ? '--' : num1.format(v),
+  ext: v => v == null ? '--' : String(Math.round(v)),
+  odo: v => v == null ? '--' : num0.format(Math.floor(v)),
+  trip: v => v == null ? '--' : num1.format(v),
+};
+const UNI = { vel: 'km/h', rpm: 'x1000', temp: '°C', comb: '%', tensao: 'V', ext: '°C', odo: 'km', trip: 'km' };
+const FR = { temp: v => v == null ? 0 : (v - 50) / 80, comb: v => v == null ? 0 : v / 100, vel: v => (v || 0) / 220, rpm: v => (v || 0) / 8000 };
+function corBarra(tipo, i, n) {
+  const f = i / (n - 1);
+  if (tipo === 'temp') return f < .7 ? T.ac : f < .85 ? T.ambar : T.vermelho;
+  if (tipo === 'comb') return i < 2 ? T.vermelho : T.amarelo;
+  return T.ac;
+}
+function corGrad(lista, f) {
+  const x = clamp(f) * (lista.length - 1), i = Math.min(lista.length - 2, Math.floor(x));
+  return misturar(cor(lista[i]), cor(lista[i + 1]), x - i);
+}
+
+// ---------- Peças. Cada tipo: caixa (limites locais), fundo (apagado), aceso (tudo ligado), vivo (cada quadro) ----------
+let cv, ctx, cvF, cvA, atual = [0, 0, 0, 0];
+// mostra a parte acesa dentro do caminho (em coordenadas da peça)
+function revelar(c, caminho) {
+  const [x, y, w, h] = atual; if (w <= 0 || h <= 0) return;
+  c.save(); c.beginPath(); caminho(); c.clip();
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cvA, x, y, w, h, x, y, w, h);
+  c.restore();
+}
+const angVal = (p, v) => p.a0 + (p.a1 - p.a0) * clamp(((v == null ? (p.min || 0) : v) - (p.min || 0)) / (p.max - (p.min || 0)));
+function faixa(c, p, v0, v1, cr, lw) {
+  const ry = p.ry || p.rx, a = angVal(p, v0), b = angVal(p, v1);
+  c.strokeStyle = cr; c.lineWidth = lw || p.esp; c.beginPath(); c.ellipse(0, 0, p.rx, ry, 0, ang(a), ang(b), b < a); c.stroke();
+}
+function numFundo(c, q) {
+  if (!q) return; const x = q.dx || 0, y = q.dy || 0;
+  if (q.uni) inclinado(c, q.uni, x, y + q.fs * .5 + (q.uniFs || 26) * .85, q.uniFs || 26, 500, q.reto ? T.dim : T.txt2, 'center', q.reto ? 0 : -0.13);
+  if (q.rot) texto(c, q.rot, x, y + (q.rotDy ?? -q.fs * .85), q.rotFs || 24, 500, T.ink);
+  if (q.sub) texto(c, q.sub, x, y + (q.subDy ?? q.fs * .75), q.subFs || 18, 500, T.txt2);
+  if (q.icone) icone(c, q.icone, T.txt2, x, y - q.fs * .95, q.fs * .7);
+}
+function numVivo(c, q, V) { if (q) inclinado(c, V.t[q.campo] + (q.suf ? UNI[q.campo] : ''), q.dx || 0, q.dy || 0, q.fs, q.peso || 700, cor(q.cor || 'ink'), 'center', q.reto ? 0 : -0.13); }
+function caixaNum(q) {
+  const f = q.fs, x = q.dx || 0, y = q.dy || 0; let y0 = -f * .45, y1 = f * .45;
+  if (q.uni) y1 = f * .5 + (q.uniFs || 26) * 1.4;
+  if (q.rot) y0 = Math.min(y0, (q.rotDy ?? -f * .85) - 16);
+  if (q.icone) y0 = Math.min(y0, -f * 1.35);
+  if (q.sub) y1 = Math.max(y1, (q.subDy ?? f * .75) + 14);
+  return [x - f * .95, y + y0 - 6, x + f * .95, y + y1 + 6];
+}
+const unir = (a, b) => [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[2], b[2]), Math.max(a[3], b[3])];
+
+const TIPOS = {
+  // arco (redondo ou achatado) que acende do começo até o valor
+  arco: {
+    caixa(p) {
+      const ry = p.ry || p.rx, m = p.esp / 2 + 14, d = p.marcas ? 80 : p.esp;
+      let b = [1e9, 1e9, -1e9, -1e9];
+      for (let i = 0; i <= 32; i++) {
+        const a = p.a0 + (p.a1 - p.a0) * i / 32;
+        for (const r of [m, -d]) { const [x, y] = pt(p.rx + r, ry + r, a); b = unir(b, [x, y, x, y]); }
+      }
+      if (p.disco) b = unir(b, [-p.disco, -p.disco, p.disco, p.disco]);
+      return p.num ? unir(b, caixaNum(p.num)) : b;
+    },
+    fundo(c, p) {
+      const ry = p.ry || p.rx;
+      if (p.disco) {
+        const g = c.createRadialGradient(0, -p.disco * .1, 0, 0, 0, p.disco * 1.1); g.addColorStop(0, '#0e1520'); g.addColorStop(1, '#070a10');
+        c.fillStyle = g; c.strokeStyle = T.linha; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, p.disco, 0, 7); c.fill(); c.stroke();
+      }
+      if (p.face) {
+        const g = c.createRadialGradient(0, 0, 0, 0, 0, p.rx);
+        g.addColorStop(0, rgba(T.ac, .09)); g.addColorStop(.75, rgba(T.ac, .025)); g.addColorStop(1, rgba(T.ac, 0));
+        c.fillStyle = g; c.beginPath(); c.ellipse(0, 0, p.rx, ry, 0, 0, 7); c.fill();
+      }
+      if (p.plano) c.lineCap = 'round';
+      faixa(c, p, p.min || 0, p.max, p.plano ? '#1c2128' : T.trilho);
+      if (p.aro) { c.lineWidth = 1.5; c.strokeStyle = T.linha; c.beginPath(); c.ellipse(0, 0, p.rx + p.esp / 2 + 9, ry + p.esp / 2 + 9, 0, ang(Math.min(p.a0, p.a1)), ang(Math.max(p.a0, p.a1))); c.stroke(); }
+      if (p.verm) faixa(c, p, p.verm, p.max, p.plano ? T.vermelho2 : rgba(T.vermelho, .28));
+      c.lineCap = 'butt';
+      if (p.baixo) faixa(c, p, p.min || 0, p.baixo, rgba(T.vermelho, .28));
+      if (p.icone) icone(c, p.icone, 'dim', 0, p.rx * .33, p.rx * .28);
+      const M = p.marcas;
+      if (M) for (let v = p.min || 0; v <= p.max + 1e-6; v += M.menor) {
+        const a = angVal(p, v), maior = Math.abs((v - (p.min || 0)) / M.maior - Math.round((v - (p.min || 0)) / M.maior)) < 1e-6, ver = (p.verm && v >= p.verm) || (p.baixo && v <= p.baixo);
+        const d0 = p.esp / 2 + 5, d1 = d0 + (maior ? 20 : 11) * (p.tk || 1);
+        const [x0, y0] = pt(p.rx - d0, ry - d0, a), [x1, y1] = pt(p.rx - d1, ry - d1, a);
+        c.strokeStyle = p.plano ? '#3a4350' : ver ? T.vermelho : maior ? T.ink : T.dim; c.lineWidth = p.plano ? 2 : maior ? 3.5 : 2;
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
+        if (maior && M.rot) {
+          const f = M.fs || 28, [tx, ty] = pt(p.rx - d1 - f * .85, ry - d1 - f * .85, a);
+          if (p.plano) texto(c, String(M.rot(v)), tx, ty, f, 400, T.cinza);
+          else inclinado(c, String(M.rot(v)), tx, ty, f, 500, ver ? T.vermelho : T.ink);
+        }
+      }
+      numFundo(c, p.num);
+    },
+    aceso(c, p) {
+      c.lineCap = 'butt';
+      if (p.plano) { c.lineCap = 'round'; faixa(c, p, p.min || 0, p.verm || p.max, cor(p.cor || 'ac')); c.lineCap = 'butt'; return; }
+      if (p.grad) {
+        const n = 40; sombra(c, T.ac, 10);
+        for (let i = 0; i < n; i++) faixa(c, p, (p.min || 0) + (p.max - (p.min || 0)) * i / n, (p.min || 0) + (p.max - (p.min || 0)) * Math.min(1, (i + 1.08) / n), corGrad(p.grad, i / (n - 1)));
+      } else {
+        sombra(c, T.ac, 18); faixa(c, p, p.min || 0, p.verm || p.max, T.ac);
+        if (p.verm) { sombra(c, T.vermelho, 18); faixa(c, p, p.verm, p.max, T.vermelho); }
+        if (p.baixo) { sombra(c, T.vermelho, 18); faixa(c, p, p.min || 0, p.baixo, T.vermelho); }
+        semSombra(c); faixa(c, p, p.baixo || p.min || 0, p.verm || p.max, T.ac2, p.esp * .35);
+      }
+      semSombra(c);
+    },
+    vivo(c, p, V) {
+      const ry = p.ry || p.rx, v = V.n[p.campo], a1 = angVal(p, v);
+      if (Math.abs(a1 - p.a0) > .3) {
+        const R = p.esp + 30;
+        const ini = p.plano ? p.a0 - Math.sign(p.a1 - p.a0) * 8 : p.a0;  // ponta redonda começa um pouco antes
+        revelar(c, () => { c.moveTo(0, 0); c.ellipse(0, 0, p.rx + R, ry + R, 0, ang(ini), ang(a1), a1 < p.a0); c.closePath(); });
+        const [x0, y0] = pt(p.rx - p.esp / 2 - 3, ry - p.esp / 2 - 3, a1), [x1, y1] = pt(p.rx + p.esp / 2 + 3, ry + p.esp / 2 + 3, a1);
+        if (!p.ponteiro && !p.plano) { c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); }
+      }
+      if (p.ponteiro) {
+        // ponteiro: do meio do raio para fora, ou do centro com cubo (p.cubo)
+        const r0 = p.cubo ? -p.rx * .14 : p.rx * .5, r1 = p.rx - 4, w = p.cubo ? Math.max(2.4, p.rx * .022) : 3.2;
+        c.save(); c.rotate(a1 * RAD);
+        c.fillStyle = rgba(T.ag, .22); c.beginPath(); c.moveTo(-w - 4, -r0); c.lineTo(w + 4, -r0); c.lineTo(4, -r1 - 3); c.lineTo(-4, -r1 - 3); c.closePath(); c.fill();
+        c.fillStyle = T.ag; c.beginPath(); c.moveTo(-w, -r0); c.lineTo(w, -r0); c.lineTo(1.2, -r1); c.lineTo(-1.2, -r1); c.closePath(); c.fill();
+        c.restore();
+        if (p.cubo) {
+          const rc = Math.max(7, p.rx * .075);
+          c.fillStyle = '#1b2431'; c.strokeStyle = '#3a4656'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, rc, 0, 7); c.fill(); c.stroke();
+          c.fillStyle = T.ag; c.beginPath(); c.arc(0, 0, rc * .35, 0, 7); c.fill();
+        }
+      }
+      if (p.rodape && V.n.trip != null) {
+        c.font = fnt(22, 500); const a = 'PARCIAL ', b = V.t.trip, u = ' km';
+        const wa = c.measureText(a).width, wb = c.measureText(b).width, wu = c.measureText(u).width, x0 = -(wa + wb + wu) / 2;
+        texto(c, a, x0, p.rodape, 22, 500, T.dim, 'left'); texto(c, b, x0 + wa, p.rodape, 22, 500, T.ink, 'left'); texto(c, u, x0 + wa + wb, p.rodape, 22, 500, T.dim, 'left');
+      }
+      numVivo(c, p.num, V);
+    },
+  },
+  // número grande
+  num: { caixa: p => caixaNum(p), fundo: (c, p) => numFundo(c, p), vivo: (c, p, V) => numVivo(c, p, V) },
+  // ícone + valor, com barra opcional; em linha ou em coluna
+  info: {
+    geo(p) {
+      const is = p.ti || 40, fs = p.fs || 36, L = p.larg || 200;
+      return p.coluna ? { ix: 0, iy: -fs * .5 - is / 2 - 6, vx: 0, va: 'center', by: fs * .5 + 10 }
+        : { ix: -L / 2 + is / 2, iy: 0, vx: p.icone ? L / 2 : 0, va: p.icone ? 'right' : 'center', by: Math.max(is, fs) / 2 + 10 };
+    },
+    caixa(p) {
+      const is = p.ti || 40, fs = p.fs || 36, L = p.larg || 200;
+      if (p.coluna) return [-L / 2, -fs * .5 - is - 10, L / 2, fs * .5 + (p.barra ? 24 : 6)];
+      const m = Math.max(is, fs) / 2 + 4; return [-L / 2, -m, L / 2, p.barra ? m + 22 : m];
+    },
+    barra(c, p, y, aceso) {
+      const n = 12, L = p.larg || 200, g = 4, sw = (L - g * (n - 1)) / n;
+      for (let i = 0; i < n; i++) {
+        const cr = aceso ? corBarra(p.barra, i, n) : T.trilho2;
+        if (aceso) sombra(c, cr, 8);
+        c.fillStyle = cr; rr(c, -L / 2 + i * (sw + g), y, sw, 8, 2); c.fill();
+      }
+      semSombra(c);
+    },
+    fundo(c, p) { const g = this.geo(p); if (p.icone) icone(c, p.icone, p.iconeCor || 'txt2', g.ix, g.iy, p.ti || 40); if (p.barra) this.barra(c, p, g.by, false); },
+    aceso(c, p) { if (p.barra) this.barra(c, p, this.geo(p).by, true); },
+    vivo(c, p, V) {
+      const g = this.geo(p);
+      numUni(c, V.t[p.campo], p.semUni ? '' : UNI[p.campo], g.vx, 0, p.fs || 36, g.va);
+      if (p.barra) {
+        const n = 12, L = p.larg || 200, gap = 4, sw = (L - gap * (n - 1)) / n, on = Math.round(clamp(FR[p.barra](V.n[p.campo])) * n);
+        if (on > 0) revelar(c, () => c.rect(-L / 2 - 14, g.by - 14, on * (sw + gap) - gap / 2 + 14, 36));
+      }
+    },
+  },
+  // tabela: ícone, nome, valor
+  lista: {
+    caixa: p => [-p.larg / 2, -p.linhas.length * p.alt / 2, p.larg / 2, p.linhas.length * p.alt / 2],
+    fundo(c, p) {
+      const n = p.linhas.length, L = p.larg, y0 = -n * p.alt / 2;
+      p.linhas.forEach(([ic, rot], i) => {
+        const y = y0 + p.alt * (i + .5);
+        icone(c, ic, 'ac2', -L / 2 + 20, y, 34); texto(c, rot, -L / 2 + 54, y, 25, 500, T.txt2, 'left');
+        if (i < n - 1) { c.fillStyle = T.linha; c.fillRect(-L / 2, y0 + p.alt * (i + 1) - .75, L, 1.5); }
+      });
+    },
+    vivo(c, p, V) {
+      const y0 = -p.linhas.length * p.alt / 2;
+      p.linhas.forEach(([, , k], i) => numUni(c, V.t[k], UNI[k], p.larg / 2, y0 + p.alt * (i + .5), 33, 'right'));
+    },
+  },
+  // cartão da tela de telemetria
+  cartao: {
+    caixa: p => [-p.w / 2, -p.h / 2, p.w / 2, p.h / 2],
+    fundo(c, p) {
+      caixaVidro(c, -p.w / 2, -p.h / 2, p.w, p.h);
+      icone(c, p.icone, p.iconeCor || 'txt2', -p.w / 2 + 52, 6, 58);
+      texto(c, p.rotulo, -p.w / 2 + 98, -p.h / 2 + 34, 23, 500, T.txt2, 'left');
+    },
+    vivo(c, p, V) { numUni(c, V.t[p.campo], UNI[p.campo], -p.w / 2 + 98, 22, p.fs || 52, 'left'); },
+  },
+  // relógio, com data e moldura opcionais
+  hora: {
+    caixa(p) { if (p.w) return [-p.w / 2, -p.h / 2, p.w / 2, p.h / 2]; const f = p.fs; return p.alinha === 'left' ? [0, -f * .6, f * 2.9, f * .6] : [-f * 1.45, -f * .6, f * 1.45, p.data ? f * 1.1 : f * .6]; },
+    fundo(c, p) {
+      if (!p.w) return;
+      caixaVidro(c, -p.w / 2, -p.h / 2, p.w, p.h);
+      if (p.carro) { c.save(); c.translate(0, p.h / 2 - 90); carro(c, p.w * .62, true); c.restore(); }
+    },
+    vivo(c, p, V) {
+      const y = p.w ? -p.h / 2 + p.fs * .85 : 0;
+      texto(c, V.hora, 0, y, p.fs, p.peso || 500, T.ink, p.alinha || 'center');
+      if (p.data) texto(c, V.data, 0, y + p.fs * .78, p.fs * .4, 500, T.txt2);
+    },
+  },
+  // seta de direção
+  seta: {
+    caixa: p => { const t = (p.t || 64) / 2; return [-t, -t, t, t]; },
+    desenho(c, p, cr) {
+      const t = p.t || 64; c.save(); if (p.lado === 'd') c.scale(-1, 1);
+      c.translate(-t / 2, -t / 2); c.scale(t / 24, t / 24); c.fillStyle = cr; c.fill(SETA); c.restore();
+    },
+    fundo(c, p) { this.desenho(c, p, T.apagado); },
+    aceso(c, p) { sombra(c, T.verde, 22); this.desenho(c, p, T.verde); semSombra(c); },
+    vivo(c, p, V) { if (V.l['seta_' + p.lado]) { const t = (p.t || 64) / 2 + 22; revelar(c, () => c.rect(-t, -t, 2 * t, 2 * t)); } },
+  },
+  // fileira de luzes de aviso
+  luzes: {
+    med(p) { const n = p.lista.length, t = p.t || 44, g = p.gap ?? 16; return { n, t, g, w: n * t + (n - 1) * g }; },
+    caixa(p) { const m = this.med(p); return [-m.w / 2 - 4, -m.t / 2 - 4, m.w / 2 + 4, m.t / 2 + 4]; },
+    x(p, i) { const m = this.med(p); return -m.w / 2 + m.t / 2 + i * (m.t + m.g); },
+    fundo(c, p) { const t = p.t || 44; p.lista.forEach((k, i) => icone(c, k, 'apagado', this.x(p, i), 0, t)); },
+    // cada luz acesa é uma imagem própria (ícone + brilho), assim o brilho de uma não invade a vizinha
+    vivo(c, p, V) {
+      const t = p.t || 44, m = t / 2 + 16;
+      p.lista.forEach((k, i) => { if (V.l[k]) { const im = luzAcesa(k, t, (p.s || 1) * K * E); if (im) c.drawImage(im, this.x(p, i) - m, -m, 2 * m, 2 * m); } });
+    },
+  },
+  // carro visto de trás (ou de frente), com lanternas e setas
+  carro: {
+    caixa: p => { const w = p.w || 200; return p.estrada ? [-w * .82, -w * .36, w * .82, w * .42] : [-w * .56, -w * .34, w * .56, w * .34]; },
+    fundo(c, p) { const w = p.w || 200; if (p.estrada) estrada(c, w); carro(c, w, p.frente); },
+    aceso(c, p) { lampadas(c, p.w || 200, p.frente, true); },
+    vivo(c, p, V) {
+      const w = p.w || 200;
+      if (V.l.lanterna || V.l.farol) revelar(c, () => c.rect(-w * .404, -w * .1, w * .808, w * .2));
+      const e = p.frente ? V.l.seta_d : V.l.seta_e, d = p.frente ? V.l.seta_e : V.l.seta_d;
+      if (e) revelar(c, () => c.rect(-w * .6, -w * .1, w * .196, w * .2));
+      if (d) revelar(c, () => c.rect(w * .404, -w * .1, w * .196, w * .2));
+    },
+  },
+  // barra de condução econômica
+  eco: {
+    caixa: p => [-p.w / 2, -30, p.w / 2, 30],
+    fundo(c, p) {
+      caixaVidro(c, -p.w / 2, -30, p.w, 60, 12); icone(c, 'folha', 'verde', -p.w / 2 + 36, 0, 34);
+      rr(c, -p.w / 2 + 380, -4, p.w - 420, 8, 4); c.fillStyle = T.trilho2; c.fill();
+    },
+    aceso(c, p) {
+      const g = c.createLinearGradient(-p.w / 2 + 380, 0, p.w / 2 - 40, 0); g.addColorStop(0, T.ambar); g.addColorStop(.4, T.verde); g.addColorStop(1, '#9dff7a');
+      sombra(c, T.verde, 10); rr(c, -p.w / 2 + 380, -4, p.w - 420, 8, 4); c.fillStyle = g; c.fill(); semSombra(c);
+    },
+    vivo(c, p, V) {
+      const e = V.n.eco;
+      texto(c, V.t.eco, -p.w / 2 + 68, 0, 26, 500, e >= .6 ? T.verde : e >= .3 ? T.txt2 : T.ambar, 'left');
+      if (e > .005) revelar(c, () => c.rect(-p.w / 2 + 366, -20, (p.w - 420) * e + 14, 40));
+    },
+  },
+  // ícone | barra de 12 | valor (modelos iniciais)
+  barraLinha: {
+    caixa: () => [-130, -18, 130, 18],
+    barra(c, p, aceso) {
+      const n = 12, x0 = -86, L = 150, g = 3, sw = (L - g * (n - 1)) / n;
+      if (aceso) sombra(c, T.ink, 6);
+      for (let i = 0; i < n; i++) { c.fillStyle = aceso ? T.ink : T.linha; rr(c, x0 + i * (sw + g), -8, sw, 16, 2); c.fill(); }
+      semSombra(c);
+    },
+    fundo(c, p) { icone(c, p.icone, 'dim', -115, 0, 30); this.barra(c, p, false); },
+    aceso(c, p) { this.barra(c, p, true); },
+    vivo(c, p, V) {
+      const f = clamp(FR[p.campo](V.n[p.campo])), on = Math.round(f * 12), sw = (150 - 33) / 12;
+      if (on > 0) revelar(c, () => c.rect(-100, -22, 14 + on * (sw + 3) - 1.5, 44));
+      const t = V.t[p.campo];
+      texto(c, t === '--' ? t : t + (p.campo === 'temp' ? '°' : '%'), 130, 0, 22, 500, T.ink, 'right');
+    },
+  },
+  // quadro 2x2 de odômetro, parcial, externa e bateria (modelos iniciais)
+  dados: {
+    itens: [['ODÔMETRO', 'odo'], ['PARCIAL', 'trip'], ['EXTERNA', 'ext'], ['BATERIA', 'tensao']],
+    pos: i => [i % 2 ? 9 : -130, i < 2 ? -57 : 7],
+    caixa: () => [-130, -60, 130, 60],
+    fundo(c) {
+      if ('letterSpacing' in c) c.letterSpacing = '3px';
+      this.itens.forEach(([r], i) => { const [x, y] = this.pos(i); texto(c, r, x, y + 8, 15, 500, T.dim, 'left'); });
+      if ('letterSpacing' in c) c.letterSpacing = '0px';
+    },
+    vivo(c, p, V) { this.itens.forEach(([, k], i) => { const [x, y] = this.pos(i); numUni(c, V.t[k], UNI[k], x, y + 36, 26, 'left'); }); },
+  },
+  // barra de rotação em segmentos (modelo inicial esportivo)
+  barraRpm: {
+    caixa: () => [-450, -60, 450, 60],
+    seg(c, aceso) {
+      for (let i = 0; i < 40; i++) {
+        const h = 30 + 40 * i / 39, r = (i + 1) / 40 * 8000 > 6500;
+        if (aceso) sombra(c, r ? T.vermelho : T.ac, 10);
+        c.fillStyle = aceso ? (r ? T.vermelho : T.ac) : T.linha; rr(c, -440 + i * 19, 20 - h, 15, h, 2); c.fill();
+      }
+      semSombra(c);
+    },
+    fundo(c) { this.seg(c, false); for (let k = 0; k <= 8; k++) texto(c, String(k), -442 + k * 95, 44, 22, 500, T.dim); },
+    aceso(c) { this.seg(c, true); },
+    vivo(c, p, V) {
+      const n = Math.round(clamp(V.n.rpm / 8000) * 40);
+      if (n > 0) revelar(c, () => c.rect(-460, -70, 20 + n * 19 - 2, 95));
+      texto(c, String(Math.round(V.n.rpm / 50) * 50), 440, -2, 34, 700, T.ink, 'right');
+    },
+  },
+  // botões de luz com nome (estilo chapado dos exemplos 01-04)
+  chips: {
+    med(p) { const n = p.itens.length, w = p.w || 84, h = p.h || 76, g = p.gap ?? 12; return { n, w, h, g, tot: n * w + (n - 1) * g }; },
+    x(p, i) { const m = this.med(p); return -m.tot / 2 + m.w / 2 + i * (m.w + m.g); },
+    caixa(p) { const m = this.med(p); return [-m.tot / 2, -m.h / 2, m.tot / 2, m.h / 2]; },
+    chip(c, p, i, aceso) {
+      const m = this.med(p), [k, ic, nome] = p.itens[i], x = this.x(p, i), cr = cor(COR_LUZ[k] || 'verde');
+      rr(c, x - m.w / 2, -m.h / 2, m.w, m.h, 12); c.fillStyle = aceso ? rgba(cr, .1) : '#13171d'; c.fill();
+      c.strokeStyle = aceso ? cr : '#232a33'; c.lineWidth = 1.5; c.stroke();
+      icone(c, ic, aceso ? cr : '#6b7683', x, nome ? -10 : 0, 32);
+      if (nome) texto(c, nome, x, 21, 13, 500, aceso ? T.ink : '#8a95a3');
+    },
+    fundo(c, p) { p.itens.forEach((_, i) => this.chip(c, p, i, false)); },
+    aceso(c, p) { p.itens.forEach((_, i) => this.chip(c, p, i, true)); },
+    vivo(c, p, V) {
+      const m = this.med(p);
+      p.itens.forEach(([k], i) => { if (V.l[k]) { const x = this.x(p, i); revelar(c, () => c.rect(x - m.w / 2 - 2, -m.h / 2 - 2, m.w + 4, m.h + 4)); } });
+    },
+  },
+  // caixa "Sistemas OK" ou a lista de avisos acesos
+  status: {
+    caixa: p => [-p.w / 2, -p.h / 2, p.w / 2, p.h / 2],
+    moldura(c, p, borda, fundo) { rr(c, -p.w / 2, -p.h / 2, p.w, p.h, 10); c.fillStyle = fundo; c.fill(); c.strokeStyle = borda; c.lineWidth = 1.5; c.stroke(); },
+    fundo(c, p) { this.moldura(c, p, '#4a5361', '#13171d'); },
+    aceso(c, p) { this.moldura(c, p, T.vermelho, '#2a1214'); },
+    vivo(c, p, V) {
+      const a = AVISOS.filter(k => V.l[k]), fs = p.fs || 22;
+      if (!a.length) { texto(c, 'Sistemas OK', 0, 0, fs, 500, '#aab4c0'); return; }
+      revelar(c, () => c.rect(-p.w / 2 - 3, -p.h / 2 - 3, p.w + 6, p.h + 6));
+      c.font = fnt(fs, 500); let n = a.length, t;
+      do { t = a.slice(0, n).map(k => CURTO[k]).join(' · ') + (n < a.length ? ` +${a.length - n}` : ''); n--; } while (n > 0 && c.measureText(t).width > p.w - 28);
+      texto(c, t, 0, 0, fs, 500, '#ff8f8f');
+    },
+  },
+  // barra horizontal com nome e valor
+  barraH: {
+    caixa(p) { const w = p.w || 352, h = p.h || 12; return [-w / 2, p.rot ? -32 : -4, w / 2, h + (p.escala ? 36 : 4)]; },
+    fundo(c, p) {
+      const w = p.w || 352, h = p.h || 12;
+      if (p.rot) texto(c, p.rot, -w / 2, -17, 18, 400, T.cinza, 'left');
+      rr(c, -w / 2, 0, w, h, h / 2); c.fillStyle = '#1c2128'; c.fill();
+      if (p.verm) { rr(c, -w / 2 + w * p.verm, 0, w * (1 - p.verm), h, h / 2); c.fillStyle = T.vermelho2; c.fill(); }
+      if (p.escala) for (let k = 0; k <= p.escala; k++) texto(c, String(k), -w / 2 + w * k / p.escala, h + 22, 18, 400, T.cinza, k ? k === p.escala ? 'right' : 'center' : 'left');
+    },
+    vivo(c, p, V) {
+      const w = p.w || 352, h = p.h || 12, f = clamp(FR[p.campo](V.n[p.campo]), 0, p.verm || 1);
+      if (f > 0) { rr(c, -w / 2, 0, Math.max(h, w * f), h, h / 2); c.fillStyle = cor(p.cor || 'ac'); c.fill(); }
+      if (p.rot && !p.semValor) texto(c, V.t[p.campo] + (p.campo === 'comb' ? '%' : ' ' + UNI[p.campo]), w / 2, -17, 17, 500, T.ink, 'right');
+    },
+  },
+  // nome e valor: em linha (nome à esquerda, valor à direita), junto ou empilhado
+  par: {
+    x0(p, w) { return p.alinha === 'left' ? 0 : p.alinha === 'right' ? -w : -w / 2; },
+    caixa(p) { const fs = p.fs || 26, w = p.w || 280, x = this.x0(p, w); return p.modo === 'pilha' ? [x, -fs * 1.25, x + w, fs * .65] : [x, -fs * .7, x + w, fs * .7]; },
+    fundo(c, p) {
+      const fs = p.fs || 26, w = p.w || 280;
+      if (p.modo === 'pilha') texto(c, p.rot, 0, -fs * .95, 19, 400, T.cinza, p.alinha || 'center');
+      else if (p.modo !== 'junto') texto(c, p.rot, -w / 2, 0, 19, 400, T.cinza, 'left');
+    },
+    vivo(c, p, V) {
+      const fs = p.fs || 26, w = p.w || 280, u = UNI[p.campo], v = V.t[p.campo] + (u ? (p.campo === 'comb' ? '' : ' ') + u : '');
+      if (p.modo === 'pilha') { texto(c, v, 0, 0, fs, 500, T.ink, p.alinha || 'center'); return; }
+      if (p.modo !== 'junto') { texto(c, v, w / 2, 0, fs, 600, T.ink, 'right'); return; }
+      c.font = fnt(19, 400); const wr = c.measureText(p.rot + '  ').width; c.font = fnt(fs, 600); const wv = c.measureText(v).width;
+      const x = p.alinha === 'right' ? -wr - wv : p.alinha === 'left' ? 0 : -(wr + wv) / 2;
+      texto(c, p.rot, x, 2, 19, 400, T.cinza, 'left'); texto(c, v, x + wr, 0, fs, 600, T.ink, 'left');
+    },
+  },
+  // número enorme com a unidade ao lado (exemplo 02)
+  numGrande: {
+    caixa: p => [0, -p.fs * .75, p.w || 300, p.fs * .42],
+    fundo(c, p) { if (p.rot) texto(c, p.rot, 0, -p.fs * .62, 20, 400, T.cinza, 'left'); },
+    vivo(c, p, V) {
+      const t = V.t[p.campo]; c.font = fnt(p.fs, 600); const wn = c.measureText(t).width;
+      c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = T.ink; c.fillText(t, 0, p.fs * .36);
+      if ('letterSpacing' in c) c.letterSpacing = '3px';
+      c.font = fnt(p.uniFs || 24, 400); c.fillStyle = T.cinza; c.fillText(p.uni, wn + 12, p.fs * .36);
+      if ('letterSpacing' in c) c.letterSpacing = '0px';
+    },
+  },
+  // carro em 3/4 do exemplo 02, com faróis, setas, lanterna e porta
+  carro3d: {
+    caixa: () => [-410, -175, 262, 262],
+    fundo(c, p) { c.save(); c.translate(-286, -360); c.translate(6, -30); carro3d(c, p.corCarro || '#3A4654'); c.restore(); },
+    camadas: {
+      farol: c => carro3dLuz(c, 'farol'), alto: c => carro3dLuz(c, 'alto'), setaE: c => carro3dLuz(c, 'setaE'),
+      setaD: c => carro3dLuz(c, 'setaD'), traseira: c => carro3dLuz(c, 'traseira'), porta: c => carro3dLuz(c, 'porta'),
+    },
+    ativas: (p, V) => [V.l.alto && 'alto', V.l.farol && 'farol', (V.l.farol || V.l.lanterna) && 'traseira', V.l.seta_e && 'setaE', V.l.seta_d && 'setaD', V.l.porta && 'porta'].filter(Boolean),
+  },
+  // texto fixo
+  rotulo: {
+    caixa: p => [-70, -(p.fs || 24) * .7, 70, (p.linhas.length - .3) * (p.fs || 24) * 1.1],
+    fundo(c, p) { p.linhas.forEach((t, i) => texto(c, t, 0, i * (p.fs || 24) * 1.1, (p.fs || 24) * (i ? .8 : 1), 500, i ? T.txt2 : T.ink)); },
+  },
+  // estado da ligação com o ESP32
+  ligacao: {
+    caixa: () => [-170, -12, 170, 12],
+    vivo(c, p, V) {
+      const cr = { ok: T.verde, demo: T.ambar, falha: T.vermelho }[V.lig.cls];
+      c.font = fnt(16, 500); const w = c.measureText(V.lig.t).width;
+      c.fillStyle = cr; c.beginPath(); c.arc(-w / 2 - 12, 0, 5, 0, 7); c.fill();
+      texto(c, V.lig.t, 0, 0, 16, 500, T.dim);
+    },
+  },
+};
+const SETA = new Path2D('M1.5 12 10 3.5V8h11.5v8H10v4.5z');
+
+function estrada(c, w) {
+  c.save();
+  const g = c.createLinearGradient(0, -w * .2, 0, w * .42); g.addColorStop(0, rgba(T.ac, 0)); g.addColorStop(1, rgba(T.ac, .16));
+  c.fillStyle = g; c.beginPath(); c.moveTo(-w * .2, -w * .2); c.lineTo(w * .2, -w * .2); c.lineTo(w * .8, w * .4); c.lineTo(-w * .8, w * .4); c.closePath(); c.fill();
+  for (const s of [-1, 1]) {
+    const l = c.createLinearGradient(0, -w * .2, 0, w * .4); l.addColorStop(0, rgba(T.ac, 0)); l.addColorStop(1, rgba(T.ac, .95));
+    c.strokeStyle = l; c.lineWidth = 2.5; sombra(c, T.ac, 8); c.beginPath(); c.moveTo(s * w * .2, -w * .2); c.lineTo(s * w * .8, w * .4); c.stroke();
+  }
+  c.restore();
+}
+function carro(c, w, frente) {
+  c.save();
+  c.fillStyle = 'rgba(0,0,0,.55)'; c.beginPath(); c.ellipse(0, w * .27, w * .56, w * .06, 0, 0, 7); c.fill();
+  c.fillStyle = '#05070a'; rr(c, -w * .46, w * .12, w * .13, w * .16, w * .02); c.fill(); rr(c, w * .33, w * .12, w * .13, w * .16, w * .02); c.fill();
+  let g = c.createLinearGradient(0, -w * .3, 0, -w * .02); g.addColorStop(0, '#465264'); g.addColorStop(1, '#1b222d');
+  c.fillStyle = g; c.beginPath(); c.moveTo(-w * .4, -w * .03); c.lineTo(-w * .3, -w * .27); c.quadraticCurveTo(0, -w * .31, w * .3, -w * .27); c.lineTo(w * .4, -w * .03); c.closePath(); c.fill();
+  g = c.createLinearGradient(0, -w * .26, 0, -w * .05); g.addColorStop(0, '#0a121d'); g.addColorStop(1, rgba(T.ac, .38));
+  c.fillStyle = g; c.beginPath(); c.moveTo(-w * .34, -w * .055); c.lineTo(-w * .265, -w * .24); c.quadraticCurveTo(0, -w * .272, w * .265, -w * .24); c.lineTo(w * .34, -w * .055); c.closePath(); c.fill();
+  g = c.createLinearGradient(0, -w * .06, 0, w * .24); g.addColorStop(0, '#6b788b'); g.addColorStop(.22, '#323c4b'); g.addColorStop(1, '#10151c');
+  c.fillStyle = g; c.beginPath(); c.moveTo(-w * .47, w * .22); c.lineTo(-w * .5, w * .04); c.quadraticCurveTo(-w * .49, -w * .055, -w * .4, -w * .055);
+  c.lineTo(w * .4, -w * .055); c.quadraticCurveTo(w * .49, -w * .055, w * .5, w * .04); c.lineTo(w * .47, w * .22); c.closePath(); c.fill();
+  c.strokeStyle = 'rgba(255,255,255,.28)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(-w * .4, -w * .05); c.lineTo(w * .4, -w * .05); c.stroke();
+  if (frente) { c.fillStyle = '#07090c'; rr(c, -w * .2, w * .045, w * .4, w * .08, w * .02); c.fill(); }
+  else { c.fillStyle = '#9aa5b3'; rr(c, -w * .1, w * .1, w * .2, w * .055, 2); c.fill(); }
+  c.fillStyle = '#0b0f14'; rr(c, -w * .45, w * .18, w * .9, w * .04, 3); c.fill();
+  lampadas(c, w, frente, false);
+  c.restore();
+}
+function lampadas(c, w, frente, aceso) {
+  const y = -w * .025, h = w * .055;
+  const cl = frente ? (aceso ? '#eaf6ff' : '#3a4450') : (aceso ? '#ff2b2b' : '#3d1013');
+  if (aceso) sombra(c, frente ? '#bfe3ff' : '#ff2020', 14);
+  c.fillStyle = cl;
+  if (frente) { rr(c, -w * .4, y, w * .16, h, 3); c.fill(); rr(c, w * .24, y, w * .16, h, 3); c.fill(); }
+  else { rr(c, -w * .4, y, w * .12, h, 2); c.fill(); rr(c, w * .28, y, w * .12, h, 2); c.fill(); rr(c, -w * .28, y + h * .38, w * .56, h * .26, 1); c.fill(); }
+  if (aceso) sombra(c, T.ambar, 14);
+  c.fillStyle = aceso ? T.ambar : '#3a2810';
+  rr(c, -w * .47, y, w * .062, h, 2); c.fill(); rr(c, w * .408, y, w * .062, h, 2); c.fill();
+  semSombra(c);
+}
+
+// Carro em 3/4 (caminhos do exemplo 02, viewBox 560x608)
+const CP = {};
+const cp = d => CP[d] || (CP[d] = new Path2D(d));
+const C3 = {
+  luzFarol: ['M168 352 L228 357 L229 381 L170 374 Z', 'M234 358 L256 350 L258 368 L234 381 Z', 'M58 343 L112 347 L113 366 L59 360 Z'],
+  setaE: 'M171 379 L229 386 L229 392 L171 384 Z', setaD: 'M60 365 L113 371 L113 376 L60 370 Z',
+  lanterna: 'M523 302 L536 343 L531 346 L519 305 Z', porta: 'M308 304 L396 303 L396 430 L340 435 L334 396 L312 372 Z',
+};
+function preencher(c, d, cr, a = 1, borda) {
+  c.globalAlpha = a; c.fillStyle = cr; c.fill(cp(d)); c.globalAlpha = 1;
+  if (borda) { c.strokeStyle = '#0B0D10'; c.lineWidth = 2; c.lineJoin = 'round'; c.stroke(cp(d)); }
+}
+function elipse(c, x, y, rx, ry, cr, a = 1) { c.globalAlpha = a; c.fillStyle = cr; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill(); c.globalAlpha = 1; }
+function carro3d(c, cc) {
+  elipse(c, 292, 466, 268, 20, '#000', .6);
+  elipse(c, 80, 434, 14, 27, '#111418');
+  preencher(c, 'M232 346 L302 300 L522 297 L537 345 L530 420 L234 448 Z', cc, 1, true); preencher(c, 'M232 346 L302 300 L522 297 L537 345 L530 420 L234 448 Z', '#000', .22);
+  preencher(c, 'M302 300 L318 240 L456 246 L516 297 Z', cc, 1, true); preencher(c, 'M302 300 L318 240 L456 246 L516 297 Z', '#000', .3);
+  preencher(c, 'M310 296 L325 248 L394 250 L396 297 Z', '#0E1318'); preencher(c, 'M404 297 L402 250 L450 252 L500 296 Z', '#0E1318');
+  preencher(c, 'M168 232 L318 240 L456 246 L424 238 Z', cc, 1, true); preencher(c, 'M168 232 L318 240 L456 246 L424 238 Z', '#fff', .08);
+  preencher(c, 'M124 288 L302 300 L318 240 L168 232 Z', '#131A21', 1, true); preencher(c, 'M140 280 L200 284 L226 238 L180 236 Z', '#fff', .05);
+  preencher(c, 'M50 332 L232 346 L302 300 L124 288 Z', cc, 1, true); preencher(c, 'M50 332 L232 346 L302 300 L124 288 Z', '#fff', .08);
+  preencher(c, 'M50 332 L232 346 L234 448 L52 420 Z', cc, 1, true); preencher(c, 'M50 332 L232 346 L234 448 L52 420 Z', '#000', .1);
+  c.globalAlpha = .6; c.strokeStyle = '#0B0D10'; c.lineWidth = 1.5; c.stroke(cp(C3.porta)); c.globalAlpha = 1;
+  c.lineCap = 'round'; c.lineWidth = 3; c.beginPath(); c.moveTo(372, 318); c.lineTo(388, 318); c.stroke();
+  for (const [x, y, k] of [[292, 432, 1], [470, 414, .8]]) {
+    elipse(c, x, y, 44 * k, 50 * k, '#0B0D10'); elipse(c, x, y, 36 * k, 42 * k, '#14181D');
+    c.strokeStyle = '#2B333D'; c.lineWidth = 2; c.beginPath(); c.ellipse(x, y, 36 * k, 42 * k, 0, 0, 7); c.stroke();
+    elipse(c, x, y, 21 * k, 25 * k, '#6B7683'); elipse(c, x, y, 7 * k, 8 * k, '#14181D');
+  }
+  preencher(c, 'M120 349 L160 352 L161 373 L121 368 Z', '#0B0D10'); preencher(c, 'M66 388 L222 406 L223 430 L67 406 Z', '#0B0D10');
+  for (const d of C3.luzFarol) preencher(c, d, '#8A95A3');
+  preencher(c, C3.setaE, '#5a4a2c'); preencher(c, C3.setaD, '#5a4a2c');
+  preencher(c, 'M304 292 L280 282 L277 297 L303 304 Z', cc, 1, true);
+  preencher(c, C3.lanterna, '#4A2326');
+}
+// cada luz do carro numa camada própria; o borrão é proporcional à escala da tela
+function carro3dLuz(c, qual) {
+  c.save(); c.translate(-286, -360); c.translate(6, -30);
+  const borrar = px => { c.filter = `blur(${(px * E * K).toFixed(1)}px)`; }, limpo = () => { c.filter = 'none'; };
+  if (qual === 'farol') {
+    borrar(10); preencher(c, 'M170 366 L229 372 L190 540 L20 500 Z', '#F4F4F5', .2); preencher(c, 'M58 350 L113 357 L50 480 L-60 420 Z', '#F4F4F5', .2);
+    borrar(9); elipse(c, 200, 367, 34, 34, '#F4F4F5', .5); elipse(c, 86, 355, 26, 26, '#F4F4F5', .5); limpo();
+    for (const d of C3.luzFarol) preencher(c, d, '#F4F4F5');
+  } else if (qual === 'alto') {
+    borrar(12); preencher(c, 'M170 366 L229 372 L210 640 L-80 560 Z', '#BFDCFF', .22); preencher(c, 'M58 350 L113 357 L20 560 L-120 440 Z', '#BFDCFF', .22); limpo();
+  } else if (qual === 'setaE') {
+    borrar(8); elipse(c, 200, 386, 20, 20, '#FFB020'); elipse(c, 280, 290, 12, 12, '#FFB020'); elipse(c, 530, 325, 16, 16, '#FFB020'); limpo();
+    preencher(c, C3.setaE, '#FFB020'); c.strokeStyle = '#FFB020'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(281, 286); c.lineTo(279, 294); c.stroke();
+  } else if (qual === 'setaD') {
+    borrar(8); elipse(c, 86, 371, 18, 18, '#FFB020'); limpo(); preencher(c, C3.setaD, '#FFB020');
+  } else if (qual === 'traseira') {
+    borrar(10); elipse(c, 530, 325, 22, 22, '#FF4D4F', .5); limpo(); preencher(c, C3.lanterna, '#B3262A');
+  } else if (qual === 'porta') {
+    preencher(c, C3.porta, '#FF6B6D', .3); c.strokeStyle = '#FF6B6D'; c.lineWidth = 3; c.lineJoin = 'round'; c.stroke(cp(C3.porta));
+  }
+  c.restore();
+}
+
+// ---------- Modelos (x, y = centro em fração da tela; s = escala) ----------
+// Peças comuns a todos; cada modelo muda o que precisar (null tira a peça).
+function comuns(o) {
+  const b = {
+    setaE: { tipo: 'seta', lado: 'e', x: .05, y: .09 },
+    setaD: { tipo: 'seta', lado: 'd', x: .95, y: .09 },
+    farois: { tipo: 'luzes', lista: FAROIS, x: .5, y: .07, t: 38, gap: 14 },
+    luzes: { tipo: 'luzes', lista: AVISOS, x: .5, y: .93, t: 38, gap: 12 },
+    ligacao: { tipo: 'ligacao', x: .5, y: .985, s: .9 },
+  };
+  for (const k in o) { if (o[k] === null) delete b[k]; else b[k] = Object.assign({}, b[k] || {}, o[k]); }
+  return b;
+}
+const NOME_PECA = { setaE: 'Seta esquerda', setaD: 'Seta direita', farois: 'Faróis', luzes: 'Luzes de aviso', ligacao: 'Ligação',
+  rpm: 'Conta-giros', rpmNum: 'Rotação', vel: 'Velocidade', combArco: 'Arco do combustível', comb: 'Combustível', temp: 'Temperatura',
+  tensao: 'Bateria', ext: 'Temp. externa', odo: 'Odômetro', trip: 'Parcial', hora: 'Relógio', carro: 'Carro', lista: 'Informações',
+  eco: 'Condução econômica', rotulo: 'Legenda RPM', cVel: 'Velocidade', cRpm: 'Rotação', cTemp: 'Temperatura', cComb: 'Combustível',
+  cOdo: 'Odômetro', cTensao: 'Bateria', rpmBarra: 'Barra de rotação', velDigital: 'Velocidade grande', dados: 'Dados', espias: 'Luzes de aviso', chips: 'Botões de luzes', status: 'Avisos', velBarra: 'Barra de velocidade' };
+const MARCAS_RPM = { maior: 1000, menor: 500, rot: v => v / 1000 };
+const INICIAL_COMUM = {
+  setaE: { tipo: 'seta', lado: 'e', t: 84, x: .064, y: .094 }, setaD: { tipo: 'seta', lado: 'd', t: 84, x: .936, y: .094 },
+  farois: { tipo: 'luzes', lista: FAROIS, t: 44, gap: 14, x: .5, y: .069 },
+  espias: { tipo: 'luzes', lista: AVISOS, t: 50, gap: 24, x: .5, y: .935 },
+  ligacao: { tipo: 'ligacao', x: .13, y: .958 },
+};
+const inicial = o => { const b = {}; for (const k in INICIAL_COMUM) b[k] = Object.assign({}, INICIAL_COMUM[k]); for (const k in o) b[k] = Object.assign(b[k] || {}, o[k]); return b; };
+const MARCAS_VEL = { maior: 20, menor: 10, rot: v => v, fs: 26 };
+const MODELOS = {
+  inicial: { nome: 'Clássico (inicial)', cor: '#7fc4ff', antigo: 'classico',
+    pecas: inicial({
+      rpm: { tipo: 'arco', campo: 'rpm', x: .203, y: .486, rx: 218, esp: 8, a0: -130, a1: 130, max: 8000, verm: 6500, disco: 234, ponteiro: true,
+        marcas: Object.assign({ fs: 26 }, MARCAS_RPM), num: { campo: 'rpm', dy: -18, fs: 110, reto: true, uni: 'x1000 r/min', uniFs: 22 } },
+      vel: { tipo: 'arco', campo: 'vel', x: .797, y: .486, rx: 218, esp: 8, a0: -130, a1: 130, max: 220, disco: 234, ponteiro: true, rodape: 190,
+        marcas: MARCAS_VEL, num: { campo: 'vel', dy: -18, fs: 120, reto: true, uni: 'km/h', uniFs: 24 } },
+      hora: { tipo: 'hora', x: .5, y: .2, fs: 56, peso: 300 },
+      comb: { tipo: 'barraLinha', campo: 'comb', icone: 'comb', x: .5, y: .36 },
+      temp: { tipo: 'barraLinha', campo: 'temp', icone: 'temp', x: .5, y: .425 },
+      dados: { tipo: 'dados', x: .5, y: .6 },
+    }) },
+  inicialEsp: { nome: 'Esportivo (inicial)', cor: '#7fc4ff', antigo: 'esportivo',
+    pecas: inicial({
+      rpmBarra: { tipo: 'barraRpm', x: .5, y: .14 },
+      velDigital: { tipo: 'num', campo: 'vel', x: .5, y: .45, s: 1.15, fs: 230, reto: true, uni: 'KM/H', uniFs: 28 },
+      setaE: { x: .07, y: .14 }, setaD: { x: .93, y: .14 },
+      hora: { tipo: 'hora', x: .19, y: .36, fs: 56, peso: 300 },
+      comb: { tipo: 'barraLinha', campo: 'comb', icone: 'comb', x: .19, y: .47 },
+      temp: { tipo: 'barraLinha', campo: 'temp', icone: 'temp', x: .19, y: .53 },
+      dados: { tipo: 'dados', x: .81, y: .45 },
+      farois: { x: .5, y: .745 },
+    }) },
+  inicialMin: { nome: 'Minimalista (inicial)', cor: '#7fc4ff', antigo: 'minimalista',
+    pecas: inicial({
+      velDigital: { tipo: 'num', campo: 'vel', x: .5, y: .4, s: 1.5, fs: 230, reto: true, uni: 'KM/H', uniFs: 28 },
+      setaE: { x: .17, y: .45, s: 1.4 }, setaD: { x: .83, y: .45, s: 1.4 },
+      hora: { tipo: 'hora', x: .5, y: .11, s: .9, fs: 56, peso: 300 },
+      farois: { x: .5, y: .76 },
+      comb: { tipo: 'barraLinha', campo: 'comb', icone: 'comb', x: .5, y: .84 },
+    }) },
+  classico: { nome: 'Clássico moderno',
+    fundo(c, W, H) { linhaBrilho(c, 20, H * .875, W - 20, H * .875); linhaBrilho(c, W * .76, H * .145, W * .995, H * .145, T.ac, 3); },
+    pecas: comuns({
+      rpm: { tipo: 'arco', campo: 'rpm', x: .18, y: .47, rx: 200, esp: 8, a0: -145, a1: 40, max: 8000, verm: 6500, aro: true, face: true,
+        marcas: Object.assign({ fs: 28 }, MARCAS_RPM), num: { campo: 'rpm', dx: 22, dy: 84, fs: 54, rot: 'RPM', rotDy: -60, sub: 'x1000', subDy: -38, subFs: 17 } },
+      vel: { tipo: 'arco', campo: 'vel', x: .515, y: .53, rx: 290, esp: 8, a0: -135, a1: 135, max: 220, aro: true, face: true,
+        marcas: { maior: 20, menor: 10, rot: v => v, fs: 28 }, num: { campo: 'vel', dy: -40, fs: 124, uni: 'km/h', uniFs: 28 } },
+      carro: { tipo: 'carro', x: .515, y: .76, w: 110, estrada: true },
+      temp: { tipo: 'info', x: .87, y: .25, icone: 'temp', campo: 'temp', larg: 210, barra: 'temp' },
+      comb: { tipo: 'info', x: .87, y: .47, icone: 'comb', campo: 'comb', larg: 210, barra: 'comb' },
+      odo: { tipo: 'info', x: .87, y: .66, icone: 'odo', campo: 'odo', larg: 210, fs: 30, ti: 34 },
+      trip: { tipo: 'info', x: .87, y: .76, icone: 'trip', campo: 'trip', larg: 210, fs: 30, ti: 34 },
+      hora: { tipo: 'hora', x: .08, y: .935, fs: 34 },
+      ext: { tipo: 'info', x: .725, y: .935, icone: 'ext', campo: 'ext', larg: 130, fs: 32, ti: 32 },
+      tensao: { tipo: 'info', x: .875, y: .935, icone: 'bateria', campo: 'tensao', larg: 140, fs: 32, ti: 32 },
+      luzes: { x: .4, y: .935 }, farois: { x: .515, y: .06 }, setaE: { x: .05, y: .08 }, setaD: { x: .95, y: .07 },
+    }) },
+  minimalista: { nome: 'Visual minimalista',
+    fundo(c, W, H) {
+      c.fillStyle = 'rgba(255,255,255,.025)'; c.beginPath(); c.moveTo(W * .12, 0); c.lineTo(W * .88, 0); c.lineTo(W * .84, H * .15);
+      c.quadraticCurveTo(W * .5, H * .21, W * .16, H * .15); c.closePath(); c.fill();
+      curvaBrilho(c, W * .14, H * .15, W * .5, H * .22, W * .86, H * .15);
+      brilhoOval(c, W / 2, H * .7, W * .3, H * .1, T.ac, .22);
+      curvaBrilho(c, W * .24, H * .71, W * .5, H * .6, W * .76, H * .71, T.ac2, 2.5);
+      linhaBrilho(c, W * .22, H * .86, W * .78, H * .86, T.ac, 1, .35);
+    },
+    pecas: comuns({
+      rpm: { tipo: 'arco', campo: 'rpm', x: .39, y: .55, rx: 420, esp: 14, a0: -122, a1: -52, max: 8000, verm: 6500 },
+      rpmNum: { tipo: 'num', campo: 'rpm', x: .2, y: .45, fs: 64, rot: 'RPM', rotDy: -62, sub: 'x1000', subDy: 50 },
+      vel: { tipo: 'num', campo: 'vel', x: .5, y: .42, fs: 200, uni: 'km/h', uniFs: 34 },
+      combArco: { tipo: 'arco', campo: 'comb', x: .61, y: .55, rx: 420, esp: 14, a0: 122, a1: 52, max: 100, grad: ['vermelho', 'ambar', 'ac'] },
+      comb: { tipo: 'info', x: .82, y: .46, icone: 'comb', campo: 'comb', coluna: true, larg: 120, fs: 40 },
+      hora: { tipo: 'hora', x: .5, y: .08, fs: 44 },
+      ext: { tipo: 'info', x: .86, y: .08, campo: 'ext', larg: 100, fs: 34 },
+      temp: { tipo: 'info', x: .3, y: .93, icone: 'temp', campo: 'temp', larg: 150, fs: 32, ti: 34 },
+      odo: { tipo: 'info', x: .5, y: .93, icone: 'odo', campo: 'odo', larg: 220, fs: 32, ti: 34 },
+      tensao: { tipo: 'info', x: .7, y: .93, icone: 'bateria', campo: 'tensao', larg: 150, fs: 32, ti: 34 },
+      luzes: { x: .5, y: .79 }, farois: { x: .16, y: .08, t: 34, gap: 10 },
+      setaE: { x: .36, y: .08, t: 56 }, setaD: { x: .64, y: .08, t: 56 },
+    }) },
+  rapidas: { nome: 'Informações rápidas',
+    fundo(c, W, H) {
+      linhaBrilho(c, W * .635, H * .06, W * .635, H * .86, T.ac, 1.5, .5);
+      linhaBrilho(c, 20, H * .875, W - 20, H * .875);
+    },
+    pecas: comuns({
+      rpm: { tipo: 'arco', campo: 'rpm', x: .31, y: .56, rx: 300, esp: 10, a0: -118, a1: 118, max: 8000, verm: 6500, aro: true, face: true,
+        marcas: Object.assign({ fs: 34 }, MARCAS_RPM), num: { campo: 'vel', dy: -10, fs: 150, uni: 'km/h', uniFs: 30 } },
+      lista: { tipo: 'lista', x: .815, y: .46, larg: 400, alt: 72, linhas: [['temp', 'Temp. motor', 'temp'], ['comb', 'Combustível', 'comb'],
+        ['bateria', 'Bateria', 'tensao'], ['odo', 'Odômetro', 'odo'], ['trip', 'Parcial', 'trip']] },
+      hora: { tipo: 'hora', x: .08, y: .935, fs: 34 },
+      ext: { tipo: 'info', x: .9, y: .935, icone: 'ext', campo: 'ext', larg: 130, fs: 32, ti: 32 },
+      luzes: { x: .47, y: .935 }, farois: { x: .31, y: .065 }, setaE: { x: .06, y: .09 }, setaD: { x: .56, y: .09 },
+    }) },
+  esportivo: { nome: 'Esportivo', cor: '#ff2a2a',
+    fundo(c, W, H) {
+      c.save(); c.strokeStyle = rgba(T.ac, .55); c.lineWidth = 3; sombra(c, T.ac, 16);
+      c.beginPath(); c.ellipse(W / 2, H * .74, 482 * K, 442 * K, 0, ang(-70), ang(70)); c.stroke(); c.restore();
+      linhaBrilho(c, 0, H * .4, W * .17, H * .4, T.ac, 3); linhaBrilho(c, W * .83, H * .4, W, H * .4, T.ac, 3);
+      brilhoOval(c, W / 2, H * .745, W * .2, H * .07, T.ac, .25);
+      linhaBrilho(c, W * .3, H * .745, W * .7, H * .745, T.ac, 3);
+      c.strokeStyle = T.linha; c.lineWidth = 2; c.beginPath(); c.moveTo(W * .4, H); c.lineTo(W * .43, H * .88); c.lineTo(W * .57, H * .88); c.lineTo(W * .6, H); c.stroke();
+    },
+    pecas: comuns({
+      rpm: { tipo: 'arco', campo: 'rpm', x: .5, y: .74, rx: 440, ry: 400, esp: 16, a0: -72, a1: 72, max: 8000, marcas: Object.assign({ fs: 32 }, MARCAS_RPM) },
+      rotulo: { tipo: 'rotulo', x: .92, y: .07, linhas: ['RPM', 'x1000'] },
+      vel: { tipo: 'num', campo: 'vel', x: .5, y: .55, fs: 170, uni: 'km/h', uniFs: 30 },
+      temp: { tipo: 'info', x: .085, y: .53, icone: 'temp', campo: 'temp', coluna: true, larg: 120, barra: 'temp', fs: 38 },
+      tensao: { tipo: 'info', x: .1, y: .74, icone: 'bateria', campo: 'tensao', larg: 170, fs: 32, ti: 34 },
+      comb: { tipo: 'info', x: .915, y: .53, icone: 'comb', campo: 'comb', coluna: true, larg: 120, barra: 'comb', fs: 38 },
+      odo: { tipo: 'info', x: .89, y: .74, icone: 'odo', campo: 'odo', larg: 200, fs: 30, ti: 34 },
+      hora: { tipo: 'hora', x: .3, y: .935, fs: 34 },
+      ext: { tipo: 'info', x: .7, y: .935, icone: 'ext', campo: 'ext', larg: 130, fs: 32, ti: 32 },
+      farois: { x: .5, y: .94, t: 32, gap: 10 }, luzes: { x: .5, y: .81, t: 36 },
+      setaE: { x: .29, y: .53, t: 60 }, setaD: { x: .71, y: .53, t: 60 },
+    }) },
+  moderno: { nome: 'Carro moderno',
+    fundo(c, W, H) {
+      linhaBrilho(c, W * .12, H * .19, W * .88, H * .19, T.ac, 2);
+      const hy = H * .26, g = c.createLinearGradient(0, hy, 0, H * .9); g.addColorStop(0, rgba(T.ac, 0)); g.addColorStop(1, rgba(T.ac, .13));
+      c.fillStyle = g; c.beginPath(); c.moveTo(W * .47, hy); c.lineTo(W * .53, hy); c.lineTo(W * .8, H * .9); c.lineTo(W * .2, H * .9); c.closePath(); c.fill();
+      c.save();
+      for (const [x0, x1, a] of [[.47, .2, .95], [.53, .8, .95], [.44, .04, .3], [.56, .96, .3]]) {
+        const l = c.createLinearGradient(0, hy, 0, H * .9); l.addColorStop(0, rgba(T.ac, 0)); l.addColorStop(1, rgba(T.ac, a));
+        c.strokeStyle = l; c.lineWidth = 2.5; sombra(c, T.ac, 8); c.beginPath(); c.moveTo(W * x0, hy); c.lineTo(W * x1, H * .9); c.stroke();
+      }
+      semSombra(c); c.setLineDash([18, 22]); c.strokeStyle = rgba(T.ac, .22); c.lineWidth = 2;
+      c.beginPath(); c.moveTo(W / 2, hy + 10); c.lineTo(W / 2, H * .9); c.stroke(); c.restore();
+    },
+    pecas: comuns({
+      vel: { tipo: 'num', campo: 'vel', x: .5, y: .085, fs: 100, uni: 'km/h', uniFs: 22 },
+      hora: { tipo: 'hora', x: .24, y: .075, fs: 38 },
+      ext: { tipo: 'info', x: .76, y: .075, campo: 'ext', larg: 100, fs: 36 },
+      rpm: { tipo: 'arco', campo: 'rpm', x: .14, y: .48, rx: 150, esp: 14, a0: -140, a1: 140, max: 8000, verm: 6500, aro: true, face: true,
+        num: { campo: 'rpm', dy: -4, fs: 56, sub: 'RPM x1000', subDy: 42 } },
+      comb: { tipo: 'arco', campo: 'comb', x: .86, y: .48, rx: 150, esp: 14, a0: -140, a1: 140, max: 100, aro: true, face: true,
+        grad: ['vermelho', 'ambar', 'ac'], num: { campo: 'comb', dy: 26, fs: 48, icone: 'comb', suf: true } },
+      carro: { tipo: 'carro', x: .5, y: .6, w: 230 },
+      temp: { tipo: 'info', x: .31, y: .935, icone: 'temp', campo: 'temp', larg: 150, fs: 32, ti: 34 },
+      odo: { tipo: 'info', x: .5, y: .935, icone: 'odo', campo: 'odo', larg: 240, fs: 32, ti: 34 },
+      tensao: { tipo: 'info', x: .69, y: .935, icone: 'bateria', campo: 'tensao', larg: 150, fs: 32, ti: 34 },
+      trip: { tipo: 'info', x: .86, y: .8, icone: 'trip', campo: 'trip', larg: 180, fs: 30, ti: 32 },
+      luzes: { x: .5, y: .82, t: 34, gap: 10 }, farois: { x: .14, y: .8, t: 34, gap: 10 },
+      setaE: { x: .37, y: .085, t: 56 }, setaD: { x: .63, y: .085, t: 56 },
+    }) },
+  analogico: { nome: 'Analógico', cor: '#8fd0ff',
+    fundo(c, W, H) { linhaBrilho(c, 30, H * .875, W - 30, H * .875, T.ac, 1.5, .5); },
+    pecas: comuns({
+      rpm: { tipo: 'arco', campo: 'rpm', x: .215, y: .46, rx: 200, esp: 6, a0: -135, a1: 135, max: 8000, verm: 6500, disco: 218, ponteiro: true, cubo: true,
+        marcas: Object.assign({ fs: 30 }, MARCAS_RPM), num: { campo: 'rpm', dy: 112, fs: 32, reto: true, sub: 'x1000 r/min', subDy: 34, subFs: 17 } },
+      vel: { tipo: 'arco', campo: 'vel', x: .785, y: .46, rx: 220, esp: 6, a0: -135, a1: 135, max: 220, disco: 238, ponteiro: true, cubo: true, rodape: 168,
+        marcas: { maior: 20, menor: 10, rot: v => v, fs: 26 }, num: { campo: 'vel', dy: 120, fs: 36, reto: true, sub: 'km/h', subDy: -40, subFs: 20 } },
+      comb: { tipo: 'arco', campo: 'comb', x: .5, y: .225, rx: 74, esp: 5, a0: -120, a1: 120, max: 100, baixo: 12, disco: 86, ponteiro: true, cubo: true, tk: .7, icone: 'comb',
+        marcas: { maior: 50, menor: 12.5, rot: v => ({ 0: '0', 50: '½', 100: '1' })[v], fs: 18 }, num: { campo: 'comb', dy: 56, fs: 19, reto: true, suf: true } },
+      temp: { tipo: 'arco', campo: 'temp', x: .5, y: .495, rx: 74, esp: 5, a0: -120, a1: 120, min: 50, max: 130, verm: 112, disco: 86, ponteiro: true, cubo: true, tk: .7, icone: 'temp',
+        marcas: { maior: 40, menor: 10, rot: v => v, fs: 18 }, num: { campo: 'temp', dy: 56, fs: 19, reto: true, suf: true } },
+      tensao: { tipo: 'arco', campo: 'tensao', x: .5, y: .765, rx: 74, esp: 5, a0: -120, a1: 120, min: 10, max: 16, baixo: 11.5, verm: 15.2, disco: 86, ponteiro: true, cubo: true, tk: .7, icone: 'bateria',
+        marcas: { maior: 2, menor: 1, rot: v => v, fs: 18 }, num: { campo: 'tensao', dy: 56, fs: 19, reto: true, suf: true } },
+      hora: { tipo: 'hora', x: .09, y: .935, fs: 34 },
+      odo: { tipo: 'info', x: .835, y: .935, icone: 'odo', campo: 'odo', larg: 210, fs: 30, ti: 32 },
+      luzes: { x: .5, y: .935 }, farois: { x: .5, y: .045, t: 30, gap: 10 }, setaE: { x: .05, y: .07 }, setaD: { x: .95, y: .07 },
+    }) },
+  plano: { nome: 'Chapado', cor: '#38BDF8', bg: '#0B0D10', fonte: 'barlow',
+    pecas: {
+      setaE: { tipo: 'chips', x: .065, y: .09, w: 88, itens: [['seta_e', 'setaE', '']] },
+      setaD: { tipo: 'chips', x: .935, y: .09, w: 88, itens: [['seta_d', 'setaD', '']] },
+      chips: { tipo: 'chips', x: .5, y: .09, itens: [['farol', 'farol', 'Farol baixo'], ['alto', 'alto', 'Farol alto'], ['alerta', 'alerta', 'Pisca-alerta'],
+        ['freio', 'freio', 'Freio de mão'], ['bateria', 'bateria', 'Bateria'], ['oleo', 'oleo', 'Óleo'], ['temp', 'temp', 'Temperatura'], ['motor', 'motor', 'Injeção']] },
+      vel: { tipo: 'arco', campo: 'vel', plano: true, x: .19, y: .515, rx: 172, esp: 12, a0: -140, a1: 140, max: 220,
+        marcas: { maior: 20, menor: 10, rot: v => v, fs: 19 }, num: { campo: 'vel', dy: -8, fs: 112, peso: 600, reto: true, uni: 'km/h', uniFs: 22 } },
+      rpm: { tipo: 'arco', campo: 'rpm', plano: true, x: .81, y: .515, rx: 172, esp: 12, a0: -140, a1: 140, max: 8000, verm: 6500,
+        marcas: Object.assign({ fs: 19 }, MARCAS_RPM), num: { campo: 'rpm', dy: -8, fs: 112, peso: 600, reto: true, uni: 'x1000 rpm', uniFs: 22 } },
+      hora: { tipo: 'hora', x: .5, y: .375, fs: 42, peso: 600 },
+      status: { tipo: 'status', x: .5, y: .478, w: 352, h: 58 },
+      comb: { tipo: 'barraH', campo: 'comb', x: .5, y: .582, rot: 'Combustível' },
+      temp: { tipo: 'barraH', campo: 'temp', x: .5, y: .67, rot: 'Temperatura do motor' },
+      odo: { tipo: 'par', modo: 'junto', alinha: 'left', campo: 'odo', rot: 'Odômetro', x: .03, y: .93 },
+      trip: { tipo: 'par', modo: 'junto', campo: 'trip', rot: 'Parcial', x: .5, y: .93 },
+      tensao: { tipo: 'par', modo: 'junto', alinha: 'right', campo: 'tensao', rot: 'Tensão', x: .935, y: .93 },
+      ligacao: { tipo: 'ligacao', x: .5, y: .985, s: .85 },
+    } },
+  carro3d: { nome: 'Carro animado', cor: '#38BDF8', bg: '#0B0D10', fonte: 'barlow',
+    pecas: {
+      hora: { tipo: 'hora', alinha: 'left', x: .031, y: .075, fs: 40, peso: 600 },
+      status: { tipo: 'status', x: .854, y: .075, w: 296, h: 36, fs: 20 },
+      vel: { tipo: 'numGrande', campo: 'vel', x: .031, y: .27, fs: 140, uni: 'km/h', rot: 'Velocidade', w: 296 },
+      velBarra: { tipo: 'barraH', campo: 'vel', x: .146, y: .358, w: 296 },
+      comb: { tipo: 'barraH', campo: 'comb', x: .146, y: .455, w: 296, rot: 'Combustível' },
+      odo: { tipo: 'par', campo: 'odo', rot: 'Odômetro', x: .146, y: .52, w: 296 },
+      rpm: { tipo: 'numGrande', campo: 'rpm', x: .738, y: .27, fs: 140, uni: 'x1000 rpm', rot: 'Rotação', w: 296 },
+      rpmBarra: { tipo: 'barraH', campo: 'rpm', x: .854, y: .358, w: 296, verm: .85 },
+      temp: { tipo: 'barraH', campo: 'temp', x: .854, y: .455, w: 296, rot: 'Temperatura do motor' },
+      tensao: { tipo: 'par', campo: 'tensao', rot: 'Tensão', x: .854, y: .52, w: 296 },
+      carro: { tipo: 'carro3d', x: .5, y: .5, s: .95 },
+      chips: { tipo: 'chips', x: .5, y: .93, w: 124, itens: [['seta_e', 'setaE', 'Seta esquerda'], ['ignicao', 'ignicao', 'Ignição'], ['farol', 'farol', 'Farol baixo'],
+        ['alto', 'alto', 'Farol alto'], ['alerta', 'alerta', 'Pisca-alerta'], ['freio', 'freio', 'Freio'], ['porta', 'porta', 'Porta'], ['seta_d', 'setaD', 'Seta direita']] },
+      ligacao: { tipo: 'ligacao', x: .5, y: .99, s: .8 },
+    } },
+  foco: { nome: 'Foco central', cor: '#38BDF8', bg: '#0B0D10', fonte: 'barlow',
+    pecas: {
+      chips: { tipo: 'chips', x: .5, y: .087, w: 72, h: 64, gap: 10, itens: [['seta_e', 'setaE', ''], ['farol', 'farol', ''], ['alto', 'alto', ''],
+        ['alerta', 'alerta', ''], ['freio', 'freio', ''], ['seta_d', 'setaD', '']] },
+      rpm: { tipo: 'arco', campo: 'rpm', plano: true, cor: '#F4F4F5', x: .5, y: .44, rx: 185, esp: 14, a0: -140, a1: 140, max: 8000, verm: 6500,
+        marcas: Object.assign({ fs: 20 }, MARCAS_RPM), num: { campo: 'vel', dy: -4, fs: 124, peso: 600, reto: true, uni: 'km/h', uniFs: 22 } },
+      rpmNum: { tipo: 'par', modo: 'junto', campo: 'rpm', rot: '', x: .5, y: .66, fs: 24 },
+      comb: { tipo: 'barraH', campo: 'comb', x: .164, y: .43, w: 280, cor: '#F4F4F5', rot: 'Combustível' },
+      temp: { tipo: 'barraH', campo: 'temp', x: .164, y: .53, w: 280, cor: '#F4F4F5', rot: 'Temperatura do motor' },
+      hora: { tipo: 'hora', alinha: 'left', x: .727, y: .41, fs: 64, peso: 600 },
+      odo: { tipo: 'par', campo: 'odo', rot: 'Odômetro', x: .836, y: .5, w: 280 },
+      tensao: { tipo: 'par', campo: 'tensao', rot: 'Tensão', x: .836, y: .563, w: 280 },
+      status: { tipo: 'status', x: .5, y: .807, w: 420, h: 48 },
+      ligacao: { tipo: 'ligacao', x: .5, y: .97, s: .85 },
+    } },
+  noturno: { nome: 'Noturno', cor: '#FFB020', bg: '#000000', fonte: 'barlow',
+    pecas: {
+      rpm: { tipo: 'barraH', campo: 'rpm', x: .5, y: .055, w: 1184, h: 12, verm: .8125, escala: 8 },
+      vel: { tipo: 'num', campo: 'vel', x: .5, y: .45, fs: 320, peso: 600, reto: true, cor: 'ac', uni: 'km/h', uniFs: 28 },
+      comb: { tipo: 'par', modo: 'pilha', alinha: 'left', campo: 'comb', rot: 'Combustível', x: .0375, y: .445, fs: 46 },
+      rpmNum: { tipo: 'par', modo: 'pilha', alinha: 'left', campo: 'rpmi', rot: 'Rotação', x: .0375, y: .58, fs: 46 },
+      temp: { tipo: 'par', modo: 'pilha', alinha: 'right', campo: 'temp', rot: 'Motor', x: .9625, y: .445, fs: 46 },
+      hora: { tipo: 'par', modo: 'pilha', alinha: 'right', campo: 'hora', rot: 'Hora', x: .9625, y: .58, fs: 46 },
+      chips: { tipo: 'chips', x: .5, y: .905, w: 84, h: 68, gap: 14, itens: [['seta_e', 'setaE', ''], ['farol', 'farol', ''], ['alto', 'alto', ''],
+        ['alerta', 'alerta', ''], ['freio', 'freio', ''], ['seta_d', 'setaD', '']] },
+      status: { tipo: 'status', x: .5, y: .795, w: 420, h: 44, fs: 20 },
+      ligacao: { tipo: 'ligacao', x: .5, y: .985, s: .85 },
+    } },
+  telemetria: { nome: 'Telemetria',
+    pecas: comuns({
+      cVel: { tipo: 'cartao', x: .135, y: .2, w: 300, h: 160, icone: 'vel', rotulo: 'Velocidade', campo: 'vel' },
+      cRpm: { tipo: 'cartao', x: .385, y: .2, w: 300, h: 160, icone: 'vel', rotulo: 'RPM', campo: 'rpm' },
+      cTemp: { tipo: 'cartao', x: .635, y: .2, w: 300, h: 160, icone: 'temp', rotulo: 'Temp. motor', campo: 'temp' },
+      cComb: { tipo: 'cartao', x: .135, y: .46, w: 300, h: 160, icone: 'comb', iconeCor: 'amarelo', rotulo: 'Combustível', campo: 'comb' },
+      cOdo: { tipo: 'cartao', x: .385, y: .46, w: 300, h: 160, icone: 'odo', rotulo: 'Odômetro', campo: 'odo', fs: 44 },
+      cTensao: { tipo: 'cartao', x: .635, y: .46, w: 300, h: 160, icone: 'bateria', rotulo: 'Bateria', campo: 'tensao' },
+      hora: { tipo: 'hora', x: .87, y: .33, fs: 64, data: true, w: 270, h: 380, carro: true },
+      eco: { tipo: 'eco', x: .5, y: .68, w: 1200 },
+      trip: { tipo: 'info', x: .3, y: .93, icone: 'trip', campo: 'trip', larg: 200, fs: 30, ti: 32 },
+      ext: { tipo: 'info', x: .7, y: .93, icone: 'ext', campo: 'ext', larg: 130, fs: 30, ti: 32 },
+      luzes: { lista: FAROIS.concat(AVISOS), x: .5, y: .81, t: 40 }, farois: null,
+      setaE: { x: .07, y: .81 }, setaD: { x: .93, y: .81 },
+    }) },
+};
+
+// ---------- Layout e camadas ----------
+const pedido = new URLSearchParams(location.search).get('modelo');  // ?modelo=esportivo (para testar)
+const DO_ANTIGO = { classico: 'inicial', esportivo: 'inicialEsp', minimalista: 'inicialMin' };
+const salvoM = ler('painel.modelo2', DO_ANTIGO[ler('painel.modelo', '')] || 'inicial');
+let modelo = MODELOS[pedido] ? pedido : MODELOS[salvoM] ? salvoM : 'inicial';
+let corEsc = CORES[ler('painel.cores2', 'auto')] ? ler('painel.cores2', 'auto') : 'auto';
+let layout = {}, pecas = [], editando = false, selecionada = null, arraste = null;
+function carregarLayout() {
+  let salvo = {}; try { salvo = JSON.parse(ler('painel.l2.' + modelo, '{}')) || {}; } catch (e) {}
+  // modelos iniciais: aproveita o layout que já tinha sido ajustado na versão anterior
+  const ant = MODELOS[modelo].antigo;
+  if (ant && !Object.keys(salvo).length) try {
+    const velho = JSON.parse(ler('painel.layout.' + ant, '{}')) || {};
+    for (const id in velho) if (MODELOS[modelo].pecas[id]) { const v = velho[id]; salvo[id] = { x: v.x, y: v.y, s: v.s, oc: !!v.h }; }
+  } catch (e) {}
+  layout = {};
+  for (const [id, p] of Object.entries(MODELOS[modelo].pecas)) layout[id] = Object.assign({ x: p.x, y: p.y, s: p.s || 1, oc: false }, salvo[id] || {});
+}
+function montarPecas() {
+  pecas = Object.entries(MODELOS[modelo].pecas).map(([id, spec]) => ({ id, p: Object.assign({}, spec, layout[id]), px: [0, 0, 0, 0] }));
+  sujo = true;
+}
+function tema() {
+  const c = CORES[corEsc];
+  T = Object.assign({}, BASE, { ac: c.ac || MODELOS[modelo].cor || '#2f8cff' });
+  T.ac2 = misturar(T.ac, '#ffffff', .45);
+  T.ag = corEsc === 'rubi' ? '#ffffff' : '#ff6a2b';
+  if (MODELOS[modelo].bg) T.bg = MODELOS[modelo].bg;
+  barlow = MODELOS[modelo].fonte === 'barlow'; FONTE = FONTES_TXT[barlow ? 'barlow' : 'saira'];
+  $('palco').style.setProperty('--arc', T.ac);
+  sujo = true;
+}
+function em(c, p) { const s = (p.s || 1) * K; c.setTransform(E, 0, 0, E, 0, 0); c.translate(p.x * W, p.y * H); c.scale(s, s); }
+function caixaPalco(p) {
+  const [x0, y0, x1, y1] = TIPOS[p.tipo].caixa(p), s = (p.s || 1) * K;
+  return [p.x * W + x0 * s, p.y * H + y0 * s, (x1 - x0) * s, (y1 - y0) * s];
+}
+function caixaPx(p) {
+  const [x, y, w, h] = caixaPalco(p), m = 26;
+  const a = Math.max(0, Math.floor((x - m) * E)), b = Math.max(0, Math.floor((y - m) * E));
+  return [a, b, Math.min(cv.width, Math.ceil((x + w + m) * E)) - a, Math.min(cv.height, Math.ceil((y + h + m) * E)) - b];
+}
+let construido = 0;
+// ícone aceso com brilho, desenhado uma vez na resolução da tela
+let luzesProntas = {};
+function luzAcesa(k, t, px) {
+  const ch = k + '|' + t + '|' + px.toFixed(3);
+  if (luzesProntas[ch]) return luzesProntas[ch];
+  const cr = cor(COR_LUZ[k]), im = sprite(k, cr); if (!im) return null;
+  const m = t / 2 + 16, lado = Math.ceil(2 * m * px), o = document.createElement('canvas');
+  o.width = o.height = lado;
+  const c = o.getContext('2d'), f = lado / (2 * m);
+  c.setTransform(f, 0, 0, f, 0, 0);
+  c.shadowColor = cr; c.shadowBlur = 12 * px; c.drawImage(im, 16, 16, t, t);
+  c.shadowBlur = 0; c.drawImage(im, 16, 16, t, t);
+  return (luzesProntas[ch] = o);
+}
+function construir() {
+  sujo = false; construido = performance.now(); luzesProntas = {};
+  for (const x of [cvF, cvA]) { x.width = cv.width; x.height = cv.height; }
+  const f = cvF.getContext('2d'), a = cvA.getContext('2d');
+  f.setTransform(E, 0, 0, E, 0, 0);
+  f.fillStyle = T.bg; f.fillRect(0, 0, W, H);
+  if (!MODELOS[modelo].bg) {
+    const g = f.createRadialGradient(W / 2, H * .5, 0, W / 2, H * .5, W * .6); g.addColorStop(0, rgba(T.ac, .08)); g.addColorStop(1, rgba(T.ac, 0));
+    f.fillStyle = g; f.fillRect(0, 0, W, H);
+  }
+  if (MODELOS[modelo].fundo) { f.save(); MODELOS[modelo].fundo(f, W, H); f.restore(); }
+  for (const q of pecas) {
+    const p = q.p, t = TIPOS[p.tipo];
+    q.px = caixaPx(p);
+    if (p.oc && !editando) continue;
+    f.save(); em(f, p); if (p.oc) f.globalAlpha = .25; if (t.fundo) t.fundo(f, p); f.restore();
+    if (!p.oc && t.aceso) { a.save(); em(a, p); t.aceso(a, p); a.restore(); }
+    q.cam = null;
+    if (!p.oc && t.camadas) {
+      q.cam = {}; const [x, y, w, h] = q.px, s = (p.s || 1) * K;
+      for (const nome in t.camadas) {
+        const o = document.createElement('canvas'); o.width = Math.max(1, w); o.height = Math.max(1, h);
+        const g = o.getContext('2d'); g.setTransform(E, 0, 0, E, -x, -y); g.translate(p.x * W, p.y * H); g.scale(s, s);
+        t.camadas[nome](g, p); q.cam[nome] = o;
+      }
+    }
+  }
+}
+function desenhar(V) {
+  const c = ctx;
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cvF, 0, 0);
+  for (const q of pecas) {
+    const t = TIPOS[q.p.tipo];
+    if (q.p.oc) continue;
+    if (q.cam) { c.setTransform(1, 0, 0, 1, 0, 0); for (const nome of t.ativas(q.p, V)) c.drawImage(q.cam[nome], q.px[0], q.px[1]); }
+    if (!t.vivo) continue;
+    atual = q.px; c.save(); em(c, q.p); t.vivo(c, q.p, V); c.restore();
+  }
+  if (V.noite) { c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(0, 0, cv.width, cv.height); }
+  if (editando) contornos(c);
+}
+function contornos(c) {
+  c.setTransform(E, 0, 0, E, 0, 0);
+  for (const q of pecas) {
+    const [x, y, w, h] = caixaPalco(q.p), sel = q.id === selecionada;
+    c.setLineDash(sel ? [] : [8, 6]); c.lineWidth = sel ? 3 : 2; c.strokeStyle = sel ? T.edit : rgba(T.edit, .45); c.strokeRect(x, y, w, h);
+    texto(c, nomePeca(q.id), x + 2, y - 13, 18, 500, sel ? T.edit : rgba(T.edit, .7), 'left');
+  }
+  c.setLineDash([]);
+}
+const nomePeca = id => MODELOS[modelo].pecas[id].nome || NOME_PECA[id] || id;
+
+let ultimoW = 0, ultimoH = 0;
+function ajustar() {
+  const f = document.activeElement;
+  if (f && f.tagName === 'INPUT' && innerWidth === ultimoW && innerHeight < ultimoH) return; // é o teclado
+  ultimoW = innerWidth; ultimoH = innerHeight;
+  const m = innerWidth < 600 ? 32 : 0, iw = innerWidth - m, ih = innerHeight - m;
+  H = Math.round(Math.max(460, Math.min(1000, W * ih / iw)));
+  escala = Math.min(iw / W, ih / H); K = Math.min(1, H / 720);
+  E = Math.min(escala * (window.devicePixelRatio || 1), 1.6);
+  const p = $('palco'); p.style.height = H + 'px'; p.style.transform = `translate(-50%, -50%) scale(${escala})`;
+  cv.width = Math.round(W * E); cv.height = Math.round(H * E);
+  montarPecas(); chave = '';
+}
+
+function usarModelo(m) {
+  modelo = m; gravar('painel.modelo2', m); carregarLayout(); tema(); montarPecas(); chave = '';
+  document.querySelectorAll('#g-modelos button').forEach(b => b.classList.toggle('sel', b.dataset.m === m));
+}
+function usarCores(c) {
+  corEsc = CORES[c] ? c : 'auto'; gravar('painel.cores2', corEsc); tema(); chave = '';
+  document.querySelectorAll('#g-cores button').forEach(b => b.classList.toggle('sel', b.dataset.c === corEsc));
+}
+for (const [k, m] of Object.entries(MODELOS)) {
+  const b = document.createElement('button'); b.textContent = m.nome; b.dataset.m = k; b.onclick = () => usarModelo(k); $('g-modelos').appendChild(b);
+}
+for (const [k, c] of Object.entries(CORES)) {
+  const b = document.createElement('button'); b.dataset.c = k;
+  b.innerHTML = c.ac ? `<i class="amostra" style="background:${c.ac}"></i>${c.nome}` : c.nome; b.onclick = () => usarCores(k); $('g-cores').appendChild(b);
+}
+
+// ---------- Editor de layout (arrastar no próprio canvas) ----------
+function selecionar(id) {
+  selecionada = id;
+  $('ed-nome').textContent = id ? nomePeca(id) : 'Toque numa peça';
+  for (const b of ['ed-menos', 'ed-mais', 'ed-ocultar']) $(b).disabled = !id;
+  $('ed-ocultar').textContent = id && layout[id].oc ? 'Mostrar' : 'Ocultar';
+}
+function editar(sim) {
+  editando = sim; $('editor').hidden = !sim; $('btn-ajustes').hidden = sim;
+  if (!sim) gravar('painel.l2.' + modelo, JSON.stringify(layout));
+  selecionar(null); montarPecas();
+}
+function noPalco(ev) { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H]; }
+function acertar(sx, sy) {
+  let melhor = null, area = Infinity;
+  for (const q of pecas) {
+    const [x, y, w, h] = caixaPalco(q.p);
+    if (sx >= x && sx <= x + w && sy >= y && sy <= y + h && w * h < area) { area = w * h; melhor = q; }
+  }
+  return melhor;
+}
+function moverPeca(id) { const q = pecas.find(q => q.id === id); Object.assign(q.p, layout[id]); sujo = true; }
+cv = $('tela'); ctx = cv.getContext('2d', { alpha: false });
+cvF = document.createElement('canvas'); cvA = document.createElement('canvas');
+cv.addEventListener('pointerdown', ev => {
+  if (!editando) return;
+  const [sx, sy] = noPalco(ev), q = acertar(sx, sy);
+  selecionar(q ? q.id : null); if (!q) return;
+  ev.preventDefault(); cv.setPointerCapture(ev.pointerId);
+  arraste = { id: q.id, sx, sy, x: layout[q.id].x, y: layout[q.id].y };
+});
+cv.addEventListener('pointermove', ev => {
+  if (!arraste) return;
+  const [sx, sy] = noPalco(ev), L = layout[arraste.id];
+  L.x = clamp(arraste.x + (sx - arraste.sx) / W); L.y = clamp(arraste.y + (sy - arraste.sy) / H);
+  moverPeca(arraste.id);
+});
+const fimArraste = () => { arraste = null; };
+cv.addEventListener('pointerup', fimArraste); cv.addEventListener('pointercancel', fimArraste);
+const mudarEscala = f => { if (!selecionada) return; const L = layout[selecionada]; L.s = clamp(+(L.s * f).toFixed(3), .3, 3); moverPeca(selecionada); };
+$('ed-menos').onclick = () => mudarEscala(1 / 1.1);
+$('ed-mais').onclick = () => mudarEscala(1.1);
+$('ed-ocultar').onclick = () => { if (!selecionada) return; layout[selecionada].oc = !layout[selecionada].oc; selecionar(selecionada); moverPeca(selecionada); };
+$('ed-restaurar').onclick = () => { try { localStorage.removeItem('painel.l2.' + modelo); } catch (e) {} carregarLayout(); selecionar(null); montarPecas(); };
+$('ed-ok').onclick = () => editar(false);
+
+// ---------- Estado vindo do ESP32 ----------
+// Chaves: vel rpm marcha seta_e seta_d lanterna farol alto neblina freio oleo bateria motor abs cinto porta
+//         comb (%) temp (°C) tensao (V) ext (°C) odo (km) trip (km)
+const S = { vel: 0, rpm: 0, marcha: 'N', seta_e: 0, seta_d: 0, lanterna: 0, farol: 0, alto: 0, neblina: 0,
+  freio: 0, oleo: 0, bateria: 0, motor: 0, abs: 0, cinto: 0, porta: 0, comb: null, temp: null, tensao: null, ext: null, odo: null, trip: null };
+let ultimoDado = 0, fonte = 'demo', teste = 0, viaUsb = false, estadoUsb = '';
+function receber(d, usb) {
+  if (fonte !== 'esp') return;
+  if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
+  if (!d || typeof d !== 'object') return;
+  const agora = performance.now();
+  for (const k in d) {
+    if (k in ESPV) { ESPV[k] = d[k]; if (k === 'vel' && +d[k] > 0) ESPV.tVel = agora; }
+    else if (k in S) S[k] = d[k];
+  }
+  ultimoDado = agora; viaUsb = usb !== false;
+}
+
+// ---------- De onde vem cada dado: ESP32, GPS ou a própria multimídia ----------
+const FONTE_D = { vel: ler('painel.fVel', 'esp'), dist: ler('painel.fDist', 'esp'), tensao: ler('painel.fTensao', 'esp') };
+const ESPV = { vel: 0, odo: null, trip: null, tensao: null, tVel: 0 };
+const GPS = { vel: 0, prec: null, t: 0, estado: '' };
+const MM = { bruto: null, t: 0, id: ler('painel.tensaoId', ''), fator: +ler('painel.tensaoFator', '1') || 1 };
+let distGps = { odo: 0, trip: 0 }, gravouDist = 0, usandoGps = false;
+try { distGps = Object.assign(distGps, JSON.parse(ler('painel.distGps', '{}'))); } catch (e) {}
+function aplicarFontes(agora, dt) {
+  const gpsOk = agora - GPS.t < 3000;
+  usandoGps = FONTE_D.vel === 'gps' || (FONTE_D.vel === 'auto' && agora - ESPV.tVel > 3000);
+  S.vel = usandoGps ? (gpsOk ? GPS.vel : 0) : ESPV.vel;
+  if (FONTE_D.dist === 'gps') {
+    const v = gpsOk ? GPS.vel : 0;
+    distGps.odo += v * dt / 3600; distGps.trip += v * dt / 3600;
+    if (agora - gravouDist > 5000) { gravouDist = agora; gravar('painel.distGps', JSON.stringify(distGps)); }
+    S.odo = distGps.odo; S.trip = distGps.trip;
+  } else { S.odo = ESPV.odo; S.trip = ESPV.trip; }
+  S.tensao = FONTE_D.tensao === 'mm' ? (MM.bruto != null && agora - MM.t < 6000 ? MM.bruto * MM.fator : null) : ESPV.tensao;
+}
+function ligarSensores() {
+  if (!ponte || !ponte.gps) return;
+  try { ponte.gps(fonte === 'esp' && (FONTE_D.vel !== 'esp' || FONTE_D.dist === 'gps')); } catch (e) {}
+  try { ponte.tensaoUsar(fonte === 'esp' && FONTE_D.tensao === 'mm' ? MM.id : ''); } catch (e) {}
+}
+function mostrarFontes() {
+  for (const [g, k] of [['g-fvel', 'vel'], ['g-fdist', 'dist'], ['g-ften', 'tensao']])
+    document.querySelectorAll('#' + g + ' button').forEach(b => b.classList.toggle('sel', b.dataset.f === FONTE_D[k]));
+  $('g-mm').hidden = FONTE_D.tensao !== 'mm';
+  const gps = FONTE_D.vel !== 'esp' || FONTE_D.dist === 'gps';
+  $('gps-txt').textContent = !gps ? '' : performance.now() - GPS.t < 3000
+    ? `GPS com sinal, precisão de ${GPS.prec} m` : 'GPS: ' + (GPS.estado || 'procurando satélites');
+}
+function listarTensoes() {
+  const caixa = $('g-mm-lista'); caixa.textContent = '';
+  let lista = []; try { lista = JSON.parse(ponte.tensaoFontes()); } catch (e) {}
+  if (!lista.length) { $('mm-txt').textContent = 'Esta central não mostra a tensão para os apps. Use o ESP32 para a bateria.'; return; }
+  $('mm-txt').textContent = 'Escolha a leitura que acompanha a bateria do carro (com o motor ligado fica perto de 14 V):';
+  for (const f of lista) {
+    const b = document.createElement('button');
+    b.textContent = `${f.nome}: ${num1.format(f.v)} V`; b.classList.toggle('sel', f.id === MM.id);
+    b.onclick = () => { MM.id = f.id; gravar('painel.tensaoId', f.id); MM.bruto = null; ligarSensores(); listarTensoes(); };
+    caixa.appendChild(b);
+  }
+}
+
+// ---------- Sons (gerados na hora, sem arquivos) ----------
+const SOM = { ligado: ler('painel.som', '1') === '1', vol: +ler('painel.vol', '0.6') || 0.6, seta: ler('painel.somSeta', 'rele') };
+let ac = null, saida = null, silencioAte = performance.now() + 3000;
+function audio() {
+  if (!ac) {
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return null;
+    try { ac = new A(); } catch (e) { return null; }
+    saida = ac.createGain(); saida.connect(ac.destination);
+  }
+  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  saida.gain.value = SOM.vol;
+  return ac.state === 'running' ? ac : null;
+}
+addEventListener('pointerdown', () => { if (!(ponte && ponte.som)) audio(); }, true); // navegador só libera o som depois de um toque
+// Receitas: notas [Hz, início s, duração s, volume, subida s]. Timbre de sino suave (seno + harmônicos fracos).
+// As mesmas receitas estão em android/.../Sons.java.
+const RECEITAS = {
+  seta1: [[1250, 0, 0.045, 0.35, 0.002], [625, 0, 0.06, 0.25, 0.002]],           // tic
+  seta0: [[950, 0, 0.045, 0.30, 0.002], [475, 0, 0.07, 0.25, 0.002]],            // tac
+  suave1: [[880, 0, 0.09, 0.20, 0.006]],
+  suave0: [[740, 0, 0.09, 0.18, 0.006]],
+  aviso: [[880, 0, 1.3, 0.30, 0.012], [659.3, 0.32, 1.6, 0.30, 0.012]],          // dim... dom
+  urgente: [[1046.5, 0, 0.55, 0.28, 0.008], [1046.5, 0.3, 0.55, 0.28, 0.008], [1046.5, 0.6, 0.7, 0.28, 0.008]],
+  lembrete: [[1318.5, 0, 0.35, 0.22, 0.006]],
+};
+const HARM = [[1, 1], [2, 0.2], [3, 0.05]];
+function tom([freq, ini, dur, vol, sobe]) {
+  const t = ac.currentTime + 0.01 + ini, g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + sobe);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  g.connect(saida);
+  for (const [m, a] of HARM) {
+    const o = ac.createOscillator(), ga = ac.createGain();
+    o.frequency.value = freq * m; ga.gain.value = a;
+    o.connect(ga); ga.connect(g); o.start(t); o.stop(t + dur + 0.05);
+  }
+}
+function som(nome) {
+  if (ponte && ponte.som) { try { ponte.som(nome, SOM.vol); return; } catch (e) {} }
+  if (audio()) RECEITAS[nome].forEach(tom);
+}
+const tocar = {
+  seta(liga) { som((SOM.seta === 'rele' ? 'seta' : 'suave') + (liga ? 1 : 0)); },
+  aviso() { som('aviso'); },
+  urgente() { som('urgente'); },
+  lembrete() { som('lembrete'); },
+};
+const ant = {}, prox = {}, inicio = {};
+function aCada(k, cond, ms, fn, agora) {
+  if (!cond) { delete prox[k]; return; }
+  if (!(k in prox) || agora >= prox[k]) { fn(); prox[k] = agora + ms; }
+}
+function sons(agora, at) {
+  const v = +S.vel || 0, motorLigado = (+S.rpm || 0) > 400 || v > 3;
+  if (SOM.ligado && agora > silencioAte) {
+    const s1 = at.seta_e || at.seta_d, s0 = !!(ant.seta_e || ant.seta_d);
+    if (s1 !== s0) tocar.seta(s1);                                  // pisca-alerta toca uma vez só
+    for (const k of ['motor', 'abs', 'comb']) if (at[k] && !ant[k]) tocar.aviso();
+    aCada('critico', motorLigado && (at.oleo || at.bateria || at.temp), 8000, tocar.urgente, agora);
+    aCada('freio', at.freio && v > 5, 4000, tocar.urgente, agora);
+    aCada('porta', at.porta && v > 5, 3000, tocar.aviso, agora);
+    const cinto = at.cinto && v > 20;
+    if (!cinto) delete inicio.cinto; else if (!inicio.cinto) inicio.cinto = agora;
+    aCada('cinto', cinto && agora - inicio.cinto < 60000, 1000, tocar.lembrete, agora);
+  }
+  Object.assign(ant, at);
+}
+function mostrarSom() {
+  $('s-liga').classList.toggle('sel', SOM.ligado); $('s-desl').classList.toggle('sel', !SOM.ligado);
+  document.querySelectorAll('#g-vol button').forEach(b => b.classList.toggle('sel', +b.dataset.v === SOM.vol));
+  document.querySelectorAll('#g-tipo-seta button').forEach(b => b.classList.toggle('sel', b.dataset.s === SOM.seta));
+}
+$('s-liga').onclick = () => { SOM.ligado = true; gravar('painel.som', '1'); mostrarSom(); };
+$('s-desl').onclick = () => { SOM.ligado = false; gravar('painel.som', '0'); mostrarSom(); };
+document.querySelectorAll('#g-vol button').forEach(b => b.onclick = () => { SOM.vol = +b.dataset.v; gravar('painel.vol', b.dataset.v); mostrarSom(); tocar.aviso(); });
+document.querySelectorAll('#g-tipo-seta button').forEach(b => b.onclick = () => { SOM.seta = b.dataset.s; gravar('painel.somSeta', b.dataset.s); mostrarSom(); });
+$('s-ouvir').onclick = () => {
+  if (!(ponte && ponte.som)) audio();
+  [0, 380, 760, 1140].forEach((t, i) => setTimeout(() => tocar.seta(i % 2 === 0), t));
+  setTimeout(tocar.aviso, 1700); setTimeout(tocar.urgente, 3600); setTimeout(tocar.lembrete, 5200);
+};
+if (ponte && ponte.som) {
+  $('g-saida').hidden = false;
+  const marcar = () => { let s = 'nav'; try { s = ponte.saidaSom(); } catch (e) {} document.querySelectorAll('#g-saida button').forEach(b => b.classList.toggle('sel', b.dataset.o === s)); };
+  document.querySelectorAll('#g-saida button').forEach(b => b.onclick = () => { try { ponte.definirSaidaSom(b.dataset.o); } catch (e) {} marcar(); setTimeout(tocar.aviso, 150); });
+  marcar();
+  const marcarM = () => { let m = 'nao'; try { m = ponte.manterCanal(); } catch (e) {} document.querySelectorAll('#g-manter button').forEach(b => b.classList.toggle('sel', b.dataset.m === m)); };
+  document.querySelectorAll('#g-manter button').forEach(b => b.onclick = () => { try { ponte.definirManterCanal(b.dataset.m); } catch (e) {} setTimeout(marcarM, 100); setTimeout(tocar.aviso, 800); });
+  marcarM();
+}
+mostrarSom();
+
+// ---------- Quadro a quadro ----------
+const mostra = { vel: 0, rpm: 0, comb: null, temp: null, eco: 0 };
+const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const LUZ_KEYS = ['seta_e', 'seta_d'].concat(FAROIS, AVISOS);
+let antes = performance.now(), chave = '', horaTxt = '--:--', dataTxt = '';
+
+// Contador: quadros por segundo, o quadro mais demorado do último segundo e o tempo médio de desenho
+let fpsLig = ler('painel.fps', '1') === '1', fpsN = 0, fpsPior = 0, fpsDes = 0, fpsDesN = 0, fpsDesde = performance.now();
+function contarFps(agora, dq, dd) {
+  if (!fpsLig) return;
+  fpsN++; if (dq > fpsPior) fpsPior = dq; if (dd >= 0) { fpsDes += dd; fpsDesN++; }
+  if (agora - fpsDesde >= 1000) {
+    $('fps').textContent = `${Math.round(fpsN * 1000 / (agora - fpsDesde))} fps · pior ${Math.round(fpsPior)} ms · desenho ${fpsDesN ? (fpsDes / fpsDesN).toFixed(1) : '0'} ms`;
+    fpsN = 0; fpsPior = 0; fpsDes = 0; fpsDesN = 0; fpsDesde = agora;
+  }
+}
+function mostrarFps() { $('fps').hidden = !fpsLig; $('b-fps').classList.toggle('sel', fpsLig); }
+$('b-fps').onclick = () => { fpsLig = !fpsLig; gravar('painel.fps', fpsLig ? '1' : '0'); mostrarFps(); };
+mostrarFps();
+
+const suave = (atual, alvo, k) => alvo == null ? null : atual == null ? alvo : atual + (alvo - atual) * k;
+function quadro(agora) {
+  requestAnimationFrame(quadro);
+  const dq = agora - antes; antes = agora;
+  const dt = Math.min(0.1, dq / 1000);
+  if (fonte === 'demo') demo(dt, agora); else aplicarFontes(agora, dt);
+
+  // teste de luzes: ponteiros vão ao fim da escala e voltam, todas as luzes acendem
+  let alvoVel = +S.vel || 0, alvoRpm = +S.rpm || 0, tudo = false;
+  if (teste) {
+    const t = (agora - teste) / 1000; tudo = t < 1.6;
+    if (!reduzir && tudo) { const f = t < 0.8 ? t / 0.8 : (1.6 - t) / 0.8; alvoVel = 220 * f; alvoRpm = 8000 * f; }
+    if (!tudo) teste = 0;
+  }
+  const k = teste ? 1 : Math.min(1, dt * 10);
+  mostra.vel += (alvoVel - mostra.vel) * k; mostra.rpm += (alvoRpm - mostra.rpm) * k;
+  const comb = S.comb == null ? null : +S.comb, temp = S.temp == null ? null : +S.temp;
+  mostra.comb = suave(mostra.comb, comb, k * .5); mostra.temp = suave(mostra.temp, temp, k * .5);
+  const ecoAlvo = alvoVel < 1 ? 0 : clamp(1 - (mostra.rpm - 1300) / 2700);
+  mostra.eco += (ecoAlvo - mostra.eco) * Math.min(1, dt * 3);
+
+  const auto = { comb: comb != null && comb < 12, temp: temp != null && temp >= 112 };
+  const ativos = {};
+  // temp e comb são valores (°C e %), não liga/desliga: essas duas luzes acendem só pelos limites
+  for (const kk of LUZ_KEYS) ativos[kk] = kk in auto ? auto[kk] : !!+S[kk];
+  if (!tudo) sons(agora, ativos);
+  const l = {}; for (const kk of LUZ_KEYS) l[kk] = tudo || ativos[kk];
+  l.alerta = tudo || (l.seta_e && l.seta_d); l.ignicao = tudo || (+S.rpm || 0) > 400;
+
+  let cls, t;
+  if (fonte === 'demo') { cls = 'demo'; t = 'Demonstração'; }
+  else if (agora - ultimoDado < 1500) { cls = 'ok'; t = 'ESP32 ' + (viaUsb ? 'USB' : 'Wi-Fi'); }
+  else { cls = 'falha'; t = estadoUsb || 'Sem sinal do ESP32'; }
+  if (fonte === 'esp' && usandoGps) t += agora - GPS.t < 3000 ? ' · GPS' : ' · GPS sem sinal';
+
+  const n = { vel: mostra.vel, rpm: mostra.rpm, comb: mostra.comb, temp: mostra.temp, eco: mostra.eco,
+    tensao: S.tensao == null ? null : +S.tensao, ext: S.ext == null ? null : +S.ext, odo: S.odo == null ? null : +S.odo, trip: S.trip == null ? null : +S.trip };
+  const tx = {};
+  for (const kk in TXT) tx[kk] = TXT[kk](n[kk]);
+  tx.vel = TXT.vel(alvoVel);
+  tx.rpmi = String(Math.round(mostra.rpm / 10) * 10); tx.hora = horaTxt;
+  tx.eco = alvoVel < 1 ? 'Parado' : mostra.eco >= .6 ? 'Modo econômico' : mostra.eco >= .3 ? 'Condução normal' : 'Acelerando forte';
+  const V = { n, t: tx, l, hora: horaTxt, data: dataTxt, lig: { cls, t }, noite: !!(+S.lanterna || +S.farol) };
+
+  if (sujo && (!arraste || agora - construido > 90)) { construir(); chave = ''; }
+  const nova = [n.vel.toFixed(1), Math.round(n.rpm / 8), n.comb == null ? '' : n.comb.toFixed(1), n.temp == null ? '' : n.temp.toFixed(1),
+    n.eco.toFixed(3), Object.values(tx).join(','), LUZ_KEYS.map(kk => l[kk] ? 1 : 0).join('') + (l.alerta ? 1 : 0) + (l.ignicao ? 1 : 0), V.hora, V.data, cls, t, V.noite, editando, selecionada].join('|');
+  let dd = -1;
+  if (nova !== chave) { const t0 = performance.now(); chave = nova; desenhar(V); dd = performance.now() - t0; }
+  contarFps(agora, dq, dd);
+}
+
+// ---------- Demonstração: trajeto urbano em laço ----------
+const roteiro = [[5, 0, ''], [9, 48, ''], [6, 62, ''], [5, 30, 'e'], [8, 75, ''], [10, 112, ''], [5, 112, 'd'], [7, 60, ''], [5, 0, 'pisca'], [4, 0, '']];
+const dur = roteiro.reduce((s, r) => s + r[0], 0);
+const relacao = [0, 105, 60, 41, 31, 25]; // r/min por km/h em cada marcha
+const D = { t: 0, vel: 0, comb: 41, temp: 52, odo: 128452.3, trip: 214.6 };
+function demo(dt, agora) {
+  D.t = (D.t + dt) % dur;
+  let t = D.t, seg = roteiro[0];
+  for (const r of roteiro) { if (t < r[0]) { seg = r; break; } t -= r[0]; }
+  const [, alvo, seta] = seg;
+  const acel = alvo > D.vel ? 9 : 14;
+  D.vel += Math.max(-acel * dt, Math.min(acel * dt, alvo - D.vel));
+  const v = Math.max(0, D.vel), limites = [0, 18, 34, 52, 72];
+  let m = 1; while (m < 5 && v > limites[m]) m++;
+  const parado = v < 0.5;
+  const rpm = parado ? 820 + Math.sin(agora / 300) * 15 : Math.max(950, v * relacao[m]) + (alvo > v ? 400 : 0);
+  D.odo += v * dt / 3600; D.trip += v * dt / 3600;
+  D.comb -= dt * 0.05; if (D.comb <= 4) D.comb = 60;
+  D.temp = Math.min(91 + Math.sin(agora / 4000) * 2, D.temp + dt * 2.5);
+  const pisca = Math.floor(agora / 380) % 2 === 0; // ~1,3 Hz, como o relé de seta
+  Object.assign(S, {
+    vel: v, rpm, marcha: parado ? 'N' : m, comb: D.comb, temp: D.temp, odo: D.odo, trip: D.trip,
+    tensao: 14.1 + Math.sin(agora / 2500) * 0.15, ext: 27,
+    seta_e: (seta === 'e' || seta === 'pisca') && pisca ? 1 : 0,
+    seta_d: (seta === 'd' || seta === 'pisca') && pisca ? 1 : 0,
+    lanterna: 1, farol: 1, alto: alvo >= 110 && v > 100 ? 1 : 0, neblina: 0,
+    freio: D.t < 4 ? 1 : 0, cinto: D.t < 6 ? 1 : 0, porta: D.t < 2.5 ? 1 : 0, oleo: 0, bateria: 0, motor: 0, abs: 0,
+  });
+}
+
+// ---------- Wi-Fi opcional (WebSocket do ESP32) ----------
+let ws = null, wsTimer = 0;
+function ligarWs() {
+  clearTimeout(wsTimer); if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
+  const url = $('ws-end').value.trim();
+  if (fonte !== 'esp' || !url) return;
+  try { ws = new WebSocket(url); } catch (e) { ws = null; }
+  if (!ws) { wsTimer = setTimeout(ligarWs, 3000); return; }
+  ws.onmessage = ev => String(ev.data).split('\n').forEach(l => l.trim() && receber(l, false));
+  ws.onclose = () => { ws = null; wsTimer = setTimeout(ligarWs, 3000); };
+}
+
+// ---------- Ajustes ----------
+function usarFonte(f) {
+  fonte = f; gravar('painel.fonte', f); silencioAte = performance.now() + 3000;
+  $('f-demo').classList.toggle('sel', f === 'demo'); $('f-esp').classList.toggle('sel', f === 'esp');
+  if (f === 'esp') { for (const k in S) S[k] = typeof S[k] === 'number' ? 0 : S[k]; S.marcha = ''; for (const k of ['comb', 'temp', 'tensao', 'ext', 'odo', 'trip']) S[k] = null; ultimoDado = 0; Object.assign(ESPV, { vel: 0, odo: null, trip: null, tensao: null, tVel: 0 }); }
+  ligarWs(); ligarSensores();
+}
+function atualizarAuto() {
+  if (!ponte) return;
+  $('g-auto').hidden = false;
+  let ok = false; try { ok = ponte.podeAbrirSozinho(); } catch (e) {}
+  $('auto-txt').textContent = ok ? 'Liberado' : 'Precisa de permissão';
+  $('b-auto').hidden = ok;
+}
+$('ws-end').value = ler('painel.ws', '');
+$('btn-ajustes').onclick = () => {
+  atualizarAuto(); mostrarOta();
+  if (ponte && ponte.gps) { $('g-fontes').hidden = false; mostrarFontes(); if (FONTE_D.tensao === 'mm') listarTensoes(); }
+  $('folha').hidden = false;
+};
+setInterval(() => { if (!$('folha').hidden && !$('g-fontes').hidden) mostrarFontes(); }, 1000);
+$('b-fechar').onclick = () => { $('folha').hidden = true; };
+$('folha').addEventListener('focusin', e => {
+  if (e.target.tagName !== 'INPUT') return;
+  $('folha').classList.add('teclado');
+  setTimeout(() => e.target.scrollIntoView({ block: 'center' }), 50);
+});
+$('folha').addEventListener('focusout', () => setTimeout(() => {
+  if (!document.activeElement || document.activeElement.tagName !== 'INPUT') $('folha').classList.remove('teclado');
+}, 100));
+// Enter no teclado fecha o teclado
+$('folha').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.target.blur(); });
+$('folha').onclick = e => { if (e.target.id === 'folha') $('folha').hidden = true; };
+$('f-demo').onclick = () => usarFonte('demo');
+$('f-esp').onclick = () => usarFonte('esp');
+$('ws-ligar').onclick = () => { gravar('painel.ws', $('ws-end').value.trim()); usarFonte('esp'); };
+$('b-teste').onclick = () => { $('folha').hidden = true; teste = performance.now(); };
+$('b-editar').onclick = () => { $('folha').hidden = true; editar(true); };
+$('b-trip').onclick = () => { enviar({ cmd: 'zerar_trip' }); if (fonte === 'demo') D.trip = 0; distGps.trip = 0; gravar('painel.distGps', JSON.stringify(distGps)); };
+$('b-odo').onclick = () => {
+  const v = parseFloat(String($('odo-novo').value).replace(',', '.'));
+  if (!(v >= 0)) return;
+  enviar({ cmd: 'odo', valor: v }); distGps.odo = v; gravar('painel.distGps', JSON.stringify(distGps)); $('odo-novo').value = '';
+};
+for (const [g, k, chaveF] of [['g-fvel', 'vel', 'painel.fVel'], ['g-fdist', 'dist', 'painel.fDist'], ['g-ften', 'tensao', 'painel.fTensao']])
+  document.querySelectorAll('#' + g + ' button').forEach(b => b.onclick = () => {
+    FONTE_D[k] = b.dataset.f; gravar(chaveF, b.dataset.f); ligarSensores(); mostrarFontes();
+    if (k === 'tensao' && b.dataset.f === 'mm') listarTensoes();
+  });
+$('b-mm-cal').onclick = () => {
+  const real = parseFloat(String($('mm-real').value).replace(',', '.'));
+  if (!(real > 5 && real < 20) || MM.bruto == null) { $('mm-txt').textContent = 'Escolha uma leitura e digite a tensão medida no carro, entre 5 e 20 V.'; return; }
+  MM.fator = real / MM.bruto; gravar('painel.tensaoFator', String(MM.fator)); $('mm-real').value = '';
+  $('mm-txt').textContent = `Calibrado: ${num1.format(MM.bruto)} V lidos = ${num1.format(real)} V reais.`;
+};
+$('b-auto').onclick = () => { try { ponte.pedirAbrirSozinho(); } catch (e) {} };
+
+// Atualização pela rede (só no app)
+function mostrarOta() {
+  if (!ponte || !ponte.versoes) return;
+  $('g-ota').hidden = false;
+  try {
+    const v = JSON.parse(ponte.versoes());
+    if (!$('ota-txt').dataset.msg) $('ota-txt').textContent = `App versão ${v.app}, painel versão ${v.painel}`;
+    if (!$('ota-url').value) $('ota-url').value = ponte.urlAtualizacao();
+  } catch (e) {}
+}
+function atualizacao(e) {
+  $('ota-txt').dataset.msg = '1';
+  $('ota-txt').textContent = `${e.texto} (app ${e.app}, painel ${e.painel})`;
+  if ('appNovo' in e) $('b-ota-app').hidden = !e.appNovo;
+}
+$('b-ota').onclick = () => { try { ponte.procurarAtualizacao($('ota-url').value.trim()); } catch (e) {} };
+$('b-ota-app').onclick = () => { try { ponte.instalarApp(); } catch (e) {} };
+function enviar(obj) { const l = JSON.stringify(obj); if (ponte) try { ponte.enviar(l); } catch (e) {} if (ws && ws.readyState === 1) ws.send(l); }
+
+// Relógio de parede
+function hora() {
+  const d = new Date();
+  horaTxt = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const s = d.toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '');
+  dataTxt = s.charAt(0).toUpperCase() + s.slice(1);
+}
+hora(); setInterval(hora, 1000);
+
+// Ponte com o app Android: Painel.receber('{"vel":62}') a cada linha do USB; Painel.usb('texto') para o estado do cabo
+window.Painel = { receber, estado: S, fonte: usarFonte, usb: t => { estadoUsb = t; }, voltou: atualizarAuto, atualizacao,
+  gps: g => { GPS.vel = +g.vel || 0; GPS.prec = g.prec; GPS.t = performance.now(); },
+  gpsEstado: t => { GPS.estado = t; },
+  tensaoMm: v => { MM.bruto = +v; MM.t = performance.now(); } };
+
+carregarLayout(); tema();
+addEventListener('resize', ajustar); ajustar();
+usarModelo(modelo); usarCores(corEsc);
+usarFonte(ler('painel.fonte', ponte ? 'esp' : 'demo'));
+// a fonte do texto chega depois: refaz as camadas quando carregar
+if (document.fonts) {
+  for (const p of [300, 500, 700]) document.fonts.load(`${p} 40px "Saira Semi Condensed"`).then(() => { sujo = true; }).catch(() => {});
+  for (const p of [400, 500, 600]) document.fonts.load(`${p} 40px "Barlow Semi Condensed"`).then(() => { sujo = true; }).catch(() => {});
+  document.fonts.ready.then(() => { sujo = true; });
+}
+teste = performance.now();
+requestAnimationFrame(quadro);
+})();
+</script>

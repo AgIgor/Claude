@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Estilo esportivo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="painel-runtime.js" defer></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,500;1,600&amp;family=Barlow+Semi+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: radial-gradient(ellipse at 50% 70%, #1A1014 0%, #07080C 60%); color: #FFFFFF; font-family: 'Barlow Semi Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums">
+
+<svg role="img" aria-label="Conta-giros" width="1280" height="720" viewBox="0 0 1280 720" fill="none" style="position: absolute; left: 0; top: 0">
+<path d="M30 330 C70 262 150 246 236 262" stroke="#FF2D2D" stroke-width="5" stroke-linecap="round" style="filter: drop-shadow(0 0 8px #FF2D2D)"></path>
+<path d="M1250 330 C1210 262 1130 246 1044 262" stroke="#FF2D2D" stroke-width="5" stroke-linecap="round" style="filter: drop-shadow(0 0 8px #FF2D2D)"></path>
+<path data-bind-d="{{track}}" stroke="#5A1414" stroke-width="16" stroke-linecap="round"></path>
+<path data-bind-d="{{prog}}" stroke="#FF2D2D" stroke-width="16" stroke-linecap="round" style="filter: drop-shadow(0 0 12px #FF2D2D)"></path>
+<path data-bind-d="{{tk}}" stroke="#FFFFFF" stroke-width="2.5"></path>
+<path d="M330 620 H500 L540 660 H740 L780 620 H950" stroke="#33415A" stroke-width="2"></path>
+</svg>
+
+<sc-for list="{{labels}}" as="tk" hint-placeholder-count="9">
+<div style="position: absolute; left: {{tk.x}}px; top: {{tk.y}}px; transform: translate(-50%, -50%); font-family: 'Exo 2', sans-serif; font-style: italic; font-weight: 500; font-size: 38px">{{tk.t}}</div>
+</sc-for>
+
+<div style="position: absolute; right: 70px; top: 44px; text-align: right; font-size: 30px; line-height: 32px; color: #C9D3E0">RPM<br>x1000</div>
+
+<div style="position: absolute; left: 390px; top: 340px; width: 500px; display: flex; flex-direction: column; align-items: center">
+<div style="font-family: 'Exo 2', sans-serif; font-style: italic; font-weight: 600; font-size: 200px; line-height: 180px">{{speedText}}</div>
+<div style="font-family: 'Exo 2', sans-serif; font-style: italic; font-weight: 500; font-size: 38px">km/h</div>
+<div aria-hidden="true" style="margin-top: 14px; width: 380px; height: 6px; border-radius: 3px; background: #FF2D2D; box-shadow: 0 0 22px 4px #FF2D2D"></div>
+</div>
+
+<div style="position: absolute; left: 80px; top: 380px; width: 230px; display: flex; flex-direction: column; gap: 14px">
+<svg role="img" aria-label="Temperatura do motor" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V13.5 M12 6 H15.5 M12 9.5 H15.5 M10 15.5 A2 2 0 1 0 14 15.5 A2 2 0 1 0 10 15.5 M3 20 C5 18.5 7 21.5 9 20 M15 20 C17 18.5 19 21.5 21 20"></path></svg>
+<div style="font-size: 46px; line-height: 46px">90°C</div>
+<div style="height: 10px; display: flex; flex-direction: row; gap: 4px"><div style="flex-grow: 1; border-radius: 4px; background: #2E9BFF"></div><div style="flex-grow: 1; border-radius: 4px; background: #33415A"></div><div style="flex-grow: 1; border-radius: 4px; background: #33415A"></div></div>
+<div style="margin-top: 26px; display: flex; flex-direction: row; align-items: center; gap: 16px; font-size: 40px">
+<svg role="img" aria-label="Pressão do óleo" width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5 H7 L9 12 H15 L20.5 9 L17 17 H8 V13 L2.5 12 Z M21.5 13 V15.5"></path></svg>
+<span>2.8 <span style="font-size: 30px">bar</span></span>
+</div>
+</div>
+
+<div style="position: absolute; right: 80px; top: 380px; width: 230px; display: flex; flex-direction: column; align-items: flex-end; gap: 14px">
+<svg role="img" aria-label="Combustível" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20 V5 A1 1 0 0 1 6 4 H13 A1 1 0 0 1 14 5 V20 M4 20 H15 M7 7 H12 V11 H7 Z M14 12 H16 A1.5 1.5 0 0 1 17.5 13.5 V16.5 A1.5 1.5 0 0 0 20.5 16.5 V9 L18 6.5"></path></svg>
+<div style="font-size: 46px; line-height: 46px">1/2</div>
+<div style="width: 230px; height: 10px; display: flex; flex-direction: row; gap: 4px"><div style="flex-grow: 1; border-radius: 4px; background: #FFC42E"></div><div style="flex-grow: 1; border-radius: 4px; background: #FFC42E"></div><div style="flex-grow: 1; border-radius: 4px; background: #33415A"></div><div style="flex-grow: 1; border-radius: 4px; background: #33415A"></div></div>
+<div style="margin-top: 26px; display: flex; flex-direction: row; align-items: center; gap: 16px; font-size: 40px">
+<svg role="img" aria-label="Bateria" width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 H21 V19 H3 Z M6 8 V5.5 H9 V8 M15 8 V5.5 H18 V8 M6 13.5 H9 M15 13.5 H18 M16.5 12 V15"></path></svg>
+<span>12.6 V</span>
+</div>
+</div>
+
+<div style="position: absolute; left: 0; top: 628px; width: 1280px; height: 76px; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 90px; font-size: 40px">
+<div style="width: 180px; text-align: right">{{clock}}</div>
+<div style="width: 110px; text-align: center; font-family: 'Exo 2', sans-serif; font-style: italic; font-weight: 600; font-size: 68px; line-height: 68px">{{gear}}</div>
+<div style="width: 180px">24°C</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"simular":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  state = { now: Date.now() };
+  componentDidMount() { this._t = setInterval(() => this.setState({ now: Date.now() }), 80); }
+  componentWillUnmount() { clearInterval(this._t); }
+  pt(cx, cy, r, deg) { const a = deg * Math.PI / 180; return (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1); }
+  arc(cx, cy, r, a0, a1) { if (a1 - a0 < 0.5) a1 = a0 + 0.5; return 'M' + this.pt(cx, cy, r, a0) + ' A' + r + ' ' + r + ' 0 ' + ((a1 - a0) > 180 ? 1 : 0) + ' 1 ' + this.pt(cx, cy, r, a1); }
+  ticks(cx, cy, r1, r2, a0, sweep, n) { let d = ''; for (let i = 0; i <= n; i++) { const a = a0 + sweep * i / n; d += 'M' + this.pt(cx, cy, r1, a) + ' L' + this.pt(cx, cy, r2, a) + ' '; } return d; }
+  labels(cx, cy, r, a0, sweep, max, step) { const o = []; for (let v = 0; v <= max; v += step) { const a = (a0 + sweep * v / max) * Math.PI / 180; o.push({ t: String(v), x: (cx + r * Math.cos(a)).toFixed(1), y: (cy + r * Math.sin(a)).toFixed(1) }); } return o; }
+  live() {
+    const now = (this.state || {}).now || 0;
+    const on = this.props.simular ?? true;
+    let speed = 0, rpm = 0;
+    if (on) {
+      const t = now / 1000;
+      speed = Math.max(0, 78 + 52 * Math.sin(t * 0.31) + 18 * Math.sin(t * 0.83));
+      const g = Math.min(3, Math.floor(speed / 38));
+      rpm = 1300 + ((speed - g * 38) / 38) * 2600;
+    }
+    const d = new Date(now);
+    const pad = (n) => String(n).padStart(2, '0');
+    return { speed, rpm, gear: on ? 'D' : 'P', clock: pad(d.getHours()) + ':' + pad(d.getMinutes()), speedText: String(Math.round(speed)), rpmText: (rpm / 1000).toFixed(1) };
+  }
+  renderVals() {
+    const L = this.live();
+    const tf = Math.min(1, L.rpm / 8000);
+    return Object.assign(L, {
+      track: this.arc(640, 720, 520, 225, 315),
+      prog: this.arc(640, 720, 520, 225, 225 + 90 * tf),
+      tk: this.ticks(640, 720, 494, 510, 225, 90, 16),
+      labels: this.labels(640, 720, 464, 225, 90, 8, 1)
+    });
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Tela de telemetria</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="painel-runtime.js" defer></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,500;1,600&amp;family=Barlow+Semi+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; padding: 36px 40px; overflow: hidden; background: #05080F; color: #FFFFFF; font-family: 'Barlow Semi Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 18px">
+
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 262px 262px; gap: 16px">
+
+<div style="box-sizing: border-box; padding: 24px; border-radius: 14px; background: #0A1220; border: 1px solid #16324F; display: flex; flex-direction: row; align-items: center; gap: 20px">
+<svg aria-hidden="true" width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 A8.5 8.5 0 1 1 20 16 M12 14 L16 9 M5.5 11 L7 11.6 M8 6.6 L8.9 7.9 M12 5 V6.6 M18.5 11 L17 11.6"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 28px; color: #C9D3E0">RPM</div>
+<div style="font-family: 'Exo 2', sans-serif; font-style: italic; font-weight: 600; font-size: 64px; line-height: 64px">{{rpmText}}</div>
+<div style="font-size: 24px; color: #C9D3E0">x1000</div>
+</div>
+</div>
+
+<div style="box-sizing: border-box; padding: 24px; border-radius: 14px; background: #0A1220; border: 1px solid #16324F; display: flex; flex-direction: row; align-items: center; gap: 20px">
+<svg aria-hidden="true" width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="#5CB8FF" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V13.5 M12 6 H15.5 M12 9.5 H15.5 M10 15.5 A2 2 0 1 0 14 15.5 A2 2 0 1 0 10 15.5 M3 20 C5 18.5 7 21.5 9 20 M15 20 C17 18.5 19 21.5 21 20"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 28px; color: #C9D3E0">Temp. Motor</div>
+<div style="font-size: 64px; line-height: 64px; font-weight: 500">90<span style="font-size: 36px">°C</span></div>
+</div>
+</div>
+
+<div style="box-sizing: border-box; padding: 24px; border-radius: 14px; background: #0A1220; border: 1px solid #16324F; display: flex; flex-direction: row; align-items: center; gap: 20px">
+<div aria-hidden="true" style="width: 76px; text-align: center; font-size: 28px; line-height: 30px; font-weight: 600; color: #5CB8FF">MAP<br>MAP</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 28px; color: #C9D3E0">MAP</div>
+<div style="font-size: 64px; line-height: 64px; font-weight: 500">32 <span style="font-size: 36px">kPa</span></div>
+</div>
+</div>
+
+<div style="grid-column: 4; grid-row: 1 / span 2; box-sizing: border-box; padding: 28px 20px; border-radius: 14px; background: #0A1220; border: 1px solid #16324F; display: flex; flex-direction: column; align-items: center; gap: 8px">
+<div style="font-size: 88px; line-height: 88px; font-weight: 600">{{clock}}</div>
+<div style="font-size: 36px; color: #C9D3E0">{{date}}</div>
+<svg role="img" aria-label="Carro visto de frente" width="250" height="210" viewBox="-70 -45 140 110" style="margin-top: auto">
+<path d="M-50 40 H-34 V52 H-50 Z M34 40 H50 V52 H34 Z" fill="#020409"></path>
+<path d="M-52 30 C-52 5 -40 -8 -30 -22 C-24 -32 24 -32 30 -22 C40 -8 52 5 52 30 L50 44 H-50 Z" fill="#8FA0B8"></path>
+<path d="M-28 -20 C-22 -27 22 -27 28 -20 L35 -3 H-35 Z" fill="#0A1220"></path>
+<path d="M-51 6 H-28 L-31 15 H-50 Z M28 6 H51 L50 15 H31 Z" fill="#F2F5F9"></path>
+<path d="M-22 12 H22 L18 28 H-18 Z" fill="#1B2433"></path>
+<path d="M-50 36 H50" stroke="#5E6C80" stroke-width="2"></path>
+</svg>
+</div>
+
+<div style="box-sizing: border-box; padding: 24px; border-radius: 14px; background: #0A1220; border: 1px solid #16324F; display: flex; flex-direction: row; align-items: center; gap: 20px">
+<svg aria-hidden="true" width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="#FFC42E" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20 V5 A1 1 0 0 1 6 4 H13 A1 1 0 0 1 14 5 V20 M4 20 H15 M7 7 H12 V11 H7 Z M14 12 H16 A1.5 1.5 0 0 1 17.5 13.5 V16.5 A1.5 1.5 0 0 0 20.5 16.5 V9 L18 6.5"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 28px; color: #C9D3E0">Combustível</div>
+<div style="font-size: 64px; line-height: 64px; font-weight: 500">1/2</div>
+</div>
+</div>
+
+<div style="box-sizing: border-box; padding: 24px; border-radius: 14px; background: #0A1220; border: 1px solid #16324F; display: flex; flex-direction: row; align-items: center; gap: 20px">
+<svg aria-hidden="true" width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 C9 8 7 11 7 14 A5 5 0 0 0 17 14 C17 11 15 8 12 4 Z M10 15 A2 2 0 0 0 12 17"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 28px; color: #C9D3E0">Consumo</div>
+<div style="font-size: 64px; line-height: 64px; font-weight: 500">8.5 <span style="font-size: 36px">km/L</span></div>
+</div>
+</div>
+
+<div style="box-sizing: border-box; padding: 24px; border-radius: 14px; background: #0A1220; border: 1px solid #16324F; display: flex; flex-direction: row; align-items: center; gap: 20px">
+<svg aria-hidden="true" width="76" height="76" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 H21 V19 H3 Z M6 8 V5.5 H9 V8 M15 8 V5.5 H18 V8 M6 13.5 H9 M15 13.5 H18 M16.5 12 V15"></path></svg>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 28px; color: #C9D3E0">Bateria</div>
+<div style="font-size: 64px; line-height: 64px; font-weight: 500">12.6 <span style="font-size: 36px">V</span></div>
+</div>
+</div>
+
+</div>
+
+<div style="height: 72px; display: flex; flex-direction: row; align-items: center; gap: 20px; padding: 0 12px">
+<svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="#2FD06B" stroke="#2FD06B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 C5 9 11 5 20 4 C20 13 15 19 6 19 Z"></path></svg>
+<div style="font-size: 36px; color: #2FD06B">Modo Econômico</div>
+<div style="flex-grow: 1; margin-left: 60px; margin-right: 260px; height: 8px; border-radius: 4px; background: #14301F; overflow: hidden"><div style="width: 55%; height: 8px; border-radius: 4px; background: #2FD06B"></div></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"simular":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  state = { now: Date.now() };
+  componentDidMount() { this._t = setInterval(() => this.setState({ now: Date.now() }), 200); }
+  componentWillUnmount() { clearInterval(this._t); }
+  renderVals() {
+    const now = (this.state || {}).now || 0;
+    const on = this.props.simular ?? true;
+    let rpm = 0;
+    if (on) {
+      const t = now / 1000;
+      const speed = Math.max(0, 78 + 52 * Math.sin(t * 0.31) + 18 * Math.sin(t * 0.83));
+      const g = Math.min(3, Math.floor(speed / 38));
+      rpm = 1300 + ((speed - g * 38) / 38) * 2600;
+    }
+    const d = new Date(now);
+    const pad = (n) => String(n).padStart(2, '0');
+    const dias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+    const meses = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+    return {
+      rpmText: (rpm / 1000).toFixed(1),
+      clock: pad(d.getHours()) + ':' + pad(d.getMinutes()),
+      date: dias[d.getDay()] + ', ' + d.getDate() + ' ' + meses[d.getMonth()]
+    };
+  }
+}
+</script>
+</body>
+</html>

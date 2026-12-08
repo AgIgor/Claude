@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Espressif: ESP32-C3/S3 com USB nativo (303A) -->
+    <usb-device vendor-id="12346" />
+    <!-- Silicon Labs CP210x (DevKit comum) -->
+    <usb-device vendor-id="4292" />
+    <!-- WCH CH340 / CH9102 (DevKit e clones) -->
+    <usb-device vendor-id="6790" />
+</resources>

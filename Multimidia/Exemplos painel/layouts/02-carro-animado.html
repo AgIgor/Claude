@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel com carro animado</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="painel-runtime.js" defer></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; background: #0B0D10; color: #F2F4F7; font-family: 'Barlow Semi Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="height: 608px; display: flex; flex-direction: row; padding: 0 40px">
+
+<div style="width: 320px; box-sizing: border-box; padding: 36px 24px 0 0; display: flex; flex-direction: column; gap: 22px">
+<div style="font-size: 36px; line-height: 36px; font-weight: 500">{{clock}}</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 20px; color: #9AA5B1">Velocidade</div>
+<div style="display: flex; flex-direction: row; align-items: baseline; gap: 12px">
+<div style="font-size: 140px; line-height: 132px; font-weight: 600; letter-spacing: -4px">{{speedText}}</div>
+<div style="font-size: 24px; color: #9AA5B1; letter-spacing: 2px">km/h</div>
+</div>
+<div style="height: 12px; border-radius: 6px; background: #1C2128; overflow: hidden"><div style="width: {{speedPct}}; height: 12px; border-radius: 6px; background: {{accent}}"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: row; justify-content: space-between; font-size: 18px; color: #9AA5B1"><span>Combustível</span><span style="color: #F2F4F7">62%</span></div>
+<div style="height: 12px; border-radius: 6px; background: #1C2128; overflow: hidden"><div style="width: 62%; height: 12px; border-radius: 6px; background: {{accent}}"></div></div>
+</div>
+<div style="display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; font-size: 18px; color: #9AA5B1"><span>Odômetro</span><span style="font-size: 24px; color: #F2F4F7; font-weight: 500">84.512 km</span></div>
+</div>
+
+<div style="position: relative; width: 560px; height: 608px; flex-shrink: 0">
+<svg role="img" aria-label="Carro em vista frontal lateral com as luzes sinalizadas" width="560" height="608" viewBox="0 0 560 608" fill="none" style="position: absolute; left: 0; top: 0">
+<g transform="translate(6 -30)">
+<ellipse cx="292" cy="466" rx="268" ry="20" fill="#000000" opacity="0.6"></ellipse>
+
+<g style="opacity: {{highOp}}; filter: blur(12px)">
+<path d="M170 366 L229 372 L210 640 L-80 560 Z" fill="#BFDCFF" opacity="0.22"></path>
+<path d="M58 350 L113 357 L20 560 L-120 440 Z" fill="#BFDCFF" opacity="0.22"></path>
+</g>
+<g style="opacity: {{lowOp}}; filter: blur(10px)">
+<path d="M170 366 L229 372 L190 540 L20 500 Z" fill="#F4F4F5" opacity="0.2"></path>
+<path d="M58 350 L113 357 L50 480 L-60 420 Z" fill="#F4F4F5" opacity="0.2"></path>
+</g>
+
+<ellipse cx="80" cy="434" rx="14" ry="27" fill="#111418"></ellipse>
+
+<path d="M232 346 L302 300 L522 297 L537 345 L530 420 L234 448 Z" stroke="#0B0D10" stroke-width="2" stroke-linejoin="round" style="fill: {{corCarro}}"></path>
+<path d="M232 346 L302 300 L522 297 L537 345 L530 420 L234 448 Z" fill="#000000" opacity="0.22"></path>
+<path d="M302 300 L318 240 L456 246 L516 297 Z" stroke="#0B0D10" stroke-width="2" stroke-linejoin="round" style="fill: {{corCarro}}"></path>
+<path d="M302 300 L318 240 L456 246 L516 297 Z" fill="#000000" opacity="0.3"></path>
+<path d="M310 296 L325 248 L394 250 L396 297 Z" fill="#0E1318"></path>
+<path d="M404 297 L402 250 L450 252 L500 296 Z" fill="#0E1318"></path>
+<path d="M168 232 L318 240 L456 246 L424 238 Z" stroke="#0B0D10" stroke-width="2" stroke-linejoin="round" style="fill: {{corCarro}}"></path>
+<path d="M168 232 L318 240 L456 246 L424 238 Z" fill="#FFFFFF" opacity="0.08"></path>
+<path d="M124 288 L302 300 L318 240 L168 232 Z" fill="#131A21" stroke="#0B0D10" stroke-width="2" stroke-linejoin="round"></path>
+<path d="M140 280 L200 284 L226 238 L180 236 Z" fill="#FFFFFF" opacity="0.05"></path>
+<path d="M50 332 L232 346 L302 300 L124 288 Z" stroke="#0B0D10" stroke-width="2" stroke-linejoin="round" style="fill: {{corCarro}}"></path>
+<path d="M50 332 L232 346 L302 300 L124 288 Z" fill="#FFFFFF" opacity="0.08"></path>
+<path d="M50 332 L232 346 L234 448 L52 420 Z" stroke="#0B0D10" stroke-width="2" stroke-linejoin="round" style="fill: {{corCarro}}"></path>
+<path d="M50 332 L232 346 L234 448 L52 420 Z" fill="#000000" opacity="0.1"></path>
+
+<path d="M308 304 L396 303 L396 430 L340 435 L334 396 L312 372 Z" stroke="#0B0D10" stroke-width="1.5" stroke-linejoin="round" opacity="0.6"></path>
+<path d="M308 304 L396 303 L396 430 L340 435 L334 396 L312 372 Z" fill="#FF6B6D" fill-opacity="0.3" stroke="#FF6B6D" stroke-width="3" stroke-linejoin="round" style="opacity: {{doorOp}}"></path>
+<path d="M372 318 H388" stroke="#0B0D10" stroke-width="3" stroke-linecap="round"></path>
+
+<ellipse cx="292" cy="432" rx="44" ry="50" fill="#0B0D10"></ellipse>
+<ellipse cx="292" cy="432" rx="36" ry="42" fill="#14181D" stroke="#2B333D" stroke-width="2"></ellipse>
+<ellipse cx="292" cy="432" rx="21" ry="25" fill="#6B7683"></ellipse>
+<ellipse cx="292" cy="432" rx="7" ry="8" fill="#14181D"></ellipse>
+<ellipse cx="470" cy="414" rx="34" ry="41" fill="#0B0D10"></ellipse>
+<ellipse cx="470" cy="414" rx="28" ry="35" fill="#14181D" stroke="#2B333D" stroke-width="2"></ellipse>
+<ellipse cx="470" cy="414" rx="16" ry="20" fill="#6B7683"></ellipse>
+<ellipse cx="470" cy="414" rx="5" ry="6" fill="#14181D"></ellipse>
+
+<path d="M120 349 L160 352 L161 373 L121 368 Z" fill="#0B0D10"></path>
+<path d="M66 388 L222 406 L223 430 L67 406 Z" fill="#0B0D10"></path>
+<path d="M168 352 L228 357 L229 381 L170 374 Z" style="fill: {{headColor}}"></path>
+<path d="M234 358 L256 350 L258 368 L234 381 Z" style="fill: {{headColor}}"></path>
+<path d="M58 343 L112 347 L113 366 L59 360 Z" style="fill: {{headColor}}"></path>
+<path d="M171 379 L229 386 L229 392 L171 384 Z" style="fill: {{sigL.color}}"></path>
+<path d="M60 365 L113 371 L113 376 L60 370 Z" style="fill: {{sigR.color}}"></path>
+<path d="M304 292 L280 282 L277 297 L303 304 Z" stroke="#0B0D10" stroke-width="2" stroke-linejoin="round" style="fill: {{corCarro}}"></path>
+<path d="M281 286 L279 294" stroke-width="3" stroke-linecap="round" style="stroke: {{sigL.color}}"></path>
+<path d="M523 302 L536 343 L531 346 L519 305 Z" style="fill: {{tailColor}}"></path>
+
+<g style="opacity: {{lowOp}}; filter: blur(9px)">
+<circle cx="200" cy="367" r="34" fill="#F4F4F5" opacity="0.5"></circle>
+<circle cx="86" cy="355" r="26" fill="#F4F4F5" opacity="0.5"></circle>
+</g>
+<g style="opacity: {{sigL.glow}}; filter: blur(8px)">
+<circle cx="200" cy="386" r="20" fill="#FFB020"></circle>
+<circle cx="280" cy="290" r="12" fill="#FFB020"></circle>
+<circle cx="530" cy="325" r="16" fill="#FFB020"></circle>
+</g>
+<g style="opacity: {{sigR.glow}}; filter: blur(8px)">
+<circle cx="86" cy="371" r="18" fill="#FFB020"></circle>
+</g>
+<circle cx="530" cy="325" r="26" fill="#FF4D4F" style="opacity: {{brakeGlow}}; filter: blur(10px)"></circle>
+</g>
+</svg>
+<sc-for list="{{puffs}}" as="p" hint-placeholder-count="6">
+<div aria-hidden="true" style="position: absolute; left: {{p.x}}px; top: {{p.y}}px; width: {{p.size}}px; height: {{p.size}}px; border-radius: 50%; background: #C9D1DA; filter: blur(5px); opacity: {{p.op}}"></div>
+</sc-for>
+</div>
+
+<div style="width: 320px; box-sizing: border-box; padding: 36px 0 0 24px; display: flex; flex-direction: column; gap: 22px">
+<div style="box-sizing: border-box; height: 36px; padding: 0 14px; border-radius: 10px; background: #14181D; border: 1px solid {{msgColor}}; color: {{msgColor}}; font-size: 20px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{msg}}</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 20px; color: #9AA5B1">Rotação</div>
+<div style="display: flex; flex-direction: row; align-items: baseline; gap: 12px">
+<div style="font-size: 140px; line-height: 132px; font-weight: 600; letter-spacing: -4px">{{rpmText}}</div>
+<div style="font-size: 24px; color: #9AA5B1; letter-spacing: 2px">x1000 rpm</div>
+</div>
+<div style="position: relative; height: 12px; border-radius: 6px; background: #1C2128; overflow: hidden">
+<div style="position: absolute; right: 0; top: 0; width: 18.75%; height: 12px; background: #FF4D4F"></div>
+<div style="position: absolute; left: 0; top: 0; width: {{rpmPct}}; height: 12px; border-radius: 6px; background: {{accent}}"></div>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: row; justify-content: space-between; font-size: 18px; color: #9AA5B1"><span>Temperatura do motor</span><span style="color: #F2F4F7">90 °C</span></div>
+<div style="height: 12px; border-radius: 6px; background: #1C2128; overflow: hidden"><div style="width: 50%; height: 12px; border-radius: 6px; background: {{accent}}"></div></div>
+</div>
+<div style="display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; font-size: 18px; color: #9AA5B1"><span>Tensão</span><span style="font-size: 24px; color: #F2F4F7; font-weight: 500">13,8 V</span></div>
+</div>
+
+</div>
+
+<div style="height: 112px; box-sizing: border-box; padding: 0 40px 20px 40px; display: flex; flex-direction: row; align-items: center; justify-content: center; gap: 12px">
+<button type="button" aria-label="Seta esquerda" aria-pressed="{{bEsq.pressed}}" onClick="{{bEsq.toggle}}" style="width: 124px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bEsq.border}}; color: {{bEsq.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M3 12 L11 4 V9 H21 V15 H11 V20 Z"></path></svg>
+<span style="font-size: 14px; color: #8A95A3">Seta esquerda</span>
+</button>
+<button type="button" aria-pressed="{{bMotor.pressed}}" onClick="{{bMotor.toggle}}" style="width: 124px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bMotor.border}}; color: {{bMotor.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 V11"></path><path d="M6.5 6.5 A8 8 0 1 0 17.5 6.5"></path></svg>
+<span style="font-size: 14px; color: #8A95A3">Ignição</span>
+</button>
+<button type="button" aria-pressed="{{bBaixo.pressed}}" onClick="{{bBaixo.toggle}}" style="width: 124px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bBaixo.border}}; color: {{bBaixo.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5 C19 5 21 9 21 12 C21 15 19 19 13 19 Z"></path><path d="M10 7 L3 9"></path><path d="M10 12 L3 14"></path><path d="M10 17 L3 19"></path></svg>
+<span style="font-size: 14px; color: #8A95A3">Farol baixo</span>
+</button>
+<button type="button" aria-pressed="{{bAlto.pressed}}" onClick="{{bAlto.toggle}}" style="width: 124px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bAlto.border}}; color: {{bAlto.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5 C19 5 21 9 21 12 C21 15 19 19 13 19 Z"></path><path d="M10 7 H3"></path><path d="M10 12 H3"></path><path d="M10 17 H3"></path></svg>
+<span style="font-size: 14px; color: #8A95A3">Farol alto</span>
+</button>
+<button type="button" aria-pressed="{{bAlerta.pressed}}" onClick="{{bAlerta.toggle}}" style="width: 124px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bAlerta.border}}; color: {{bAlerta.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"></path><path d="M12 10 L16 17 H8 Z"></path></svg>
+<span style="font-size: 14px; color: #8A95A3">Pisca-alerta</span>
+</button>
+<button type="button" aria-pressed="{{bFreio.pressed}}" onClick="{{bFreio.toggle}}" style="width: 124px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bFreio.border}}; color: {{bFreio.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"></circle><path d="M4.5 6 A9.5 9.5 0 0 0 4.5 18"></path><path d="M19.5 6 A9.5 9.5 0 0 1 19.5 18"></path></svg>
+<span style="font-size: 14px; color: #8A95A3">Freio</span>
+</button>
+<button type="button" aria-pressed="{{bPorta.pressed}}" onClick="{{bPorta.toggle}}" style="width: 124px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bPorta.border}}; color: {{bPorta.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 20 V9 L11 4 H18 V20 Z"></path><path d="M7 10 H18"></path><path d="M14 14 H16"></path></svg>
+<span style="font-size: 14px; color: #8A95A3">Porta</span>
+</button>
+<button type="button" aria-label="Seta direita" aria-pressed="{{bDir.pressed}}" onClick="{{bDir.toggle}}" style="width: 124px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bDir.border}}; color: {{bDir.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12 L13 4 V9 H3 V15 H13 V20 Z"></path></svg>
+<span style="font-size: 14px; color: #8A95A3">Seta direita</span>
+</button>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#38BDF8","options":["#38BDF8","#F4F4F5","#A78BFA"]},"corCarro":{"editor":"color","default":"#3A4654","options":["#3A4654","#7A1F24","#1E3A5F","#D5D9DE"]},"simular":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  state = { now: Date.now(), startAt: Date.now(), motor: true, esq: false, dir: false, alerta: false, farolBaixo: true, farolAlto: false, freio: false, porta: false };
+
+  componentDidMount() {
+    this._timer = setInterval(() => this.setState({ now: Date.now() }), 50);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this._timer);
+  }
+
+  renderVals() {
+    const s = this.state || {};
+    const now = s.now || 0;
+    const blink = Math.floor(now / 400) % 2 === 0;
+    const accent = this.props.accent ?? '#38BDF8';
+    const corCarro = this.props.corCarro ?? '#3A4654';
+    const sim = this.props.simular ?? true;
+    const on = !!s.motor;
+    const t = now / 1000;
+
+    let speed = 0;
+    let rpm = on ? 850 : 0;
+    if (on && sim) {
+      speed = Math.max(0, 78 + 52 * Math.sin(t * 0.31) + 18 * Math.sin(t * 0.83));
+      const gear = Math.min(3, Math.floor(speed / 38));
+      rpm = 1300 + ((speed - gear * 38) / 38) * 2600;
+    }
+
+    const dt = Math.min(0.2, Math.max(0, (now - (this._last || now)) / 1000));
+    this._last = now;
+    this._dist = ((this._dist || 0) + speed * dt * 3) % 80;
+
+    const age = Math.max(0, (now - (s.startAt || 0)) / 1000);
+    const boost = on ? 1 + 2 * Math.exp(-age / 1.2) : 0;
+    const puffs = [];
+    for (let i = 0; i < 6; i++) {
+      const p = (t * 0.6 + i / 6) % 1;
+      const size = (14 + p * 46) * (boost > 1.5 ? 1.3 : 1);
+      const cx = 538 + Math.sin(i * 2.1 + p * 3) * 10 - p * 14;
+      const cy = 396 - p * 130;
+      puffs.push({
+        x: (cx - size / 2).toFixed(1),
+        y: (cy - size / 2).toFixed(1),
+        size: size.toFixed(1),
+        op: Math.min(0.6, (1 - p) * 0.22 * boost).toFixed(3)
+      });
+    }
+
+    const OFF = '#5E6875';
+    const LINE = '#222831';
+    const btn = (key, color, lit) => {
+      const isOn = lit === undefined ? !!s[key] : lit;
+      return {
+        color: isOn ? color : OFF,
+        border: isOn ? color : LINE,
+        pressed: !!s[key],
+        toggle: () => this.setState({ [key]: !s[key] })
+      };
+    };
+
+    const leftLit = !!(s.esq || s.alerta) && blink;
+    const rightLit = !!(s.dir || s.alerta) && blink;
+    const sig = (lit) => ({ color: lit ? '#FFB020' : '#6B5220', glow: lit ? 0.75 : 0 });
+
+    const bEsq = btn('esq', '#3DDC84', leftLit);
+    bEsq.toggle = () => this.setState({ esq: !s.esq, dir: false });
+    const bDir = btn('dir', '#3DDC84', rightLit);
+    bDir.toggle = () => this.setState({ dir: !s.dir, esq: false });
+    const bMotor = btn('motor', '#3DDC84');
+    bMotor.toggle = () => this.setState({ motor: !s.motor, startAt: Date.now() });
+
+    const lowOn = !!(s.farolBaixo || s.farolAlto);
+
+    let msg = 'Sistemas OK';
+    let msgColor = '#9AA5B1';
+    if (s.porta) { msg = 'Porta do motorista aberta'; msgColor = '#FF6B6D'; }
+    else if (s.alerta) { msg = 'Pisca-alerta ligado'; msgColor = '#FF6B6D'; }
+    else if (!on) { msg = 'Motor desligado'; }
+    else if (s.farolAlto) { msg = 'Farol alto ligado'; msgColor = '#6CB4FF'; }
+
+    const d = new Date(now);
+    const pad = (n) => String(n).padStart(2, '0');
+
+    return {
+      accent,
+      corCarro,
+      clock: pad(d.getHours()) + ':' + pad(d.getMinutes()),
+      speedText: String(Math.round(speed)),
+      rpmText: (rpm / 1000).toFixed(1).replace('.', ','),
+      speedPct: Math.min(100, speed / 220 * 100).toFixed(1) + '%',
+      rpmPct: Math.min(100, rpm / 8000 * 100).toFixed(1) + '%',
+      roadOff: (-this._dist).toFixed(1),
+      puffs,
+      lowOp: lowOn ? 1 : 0,
+      highOp: s.farolAlto ? 1 : 0,
+      headColor: lowOn ? '#F4F4F5' : '#8A95A3',
+      tailColor: s.freio ? '#FF4D4F' : (lowOn ? '#B3262A' : '#4A2326'),
+      brakeGlow: s.freio ? 0.7 : 0,
+      doorOp: s.porta ? 1 : 0,
+      sigL: sig(leftLit),
+      sigR: sig(rightLit),
+      msg,
+      msgColor,
+      bEsq,
+      bDir,
+      bMotor,
+      bBaixo: btn('farolBaixo', '#3DDC84'),
+      bAlto: btn('farolAlto', '#6CB4FF'),
+      bAlerta: btn('alerta', '#FF6B6D', !!s.alerta && blink),
+      bFreio: btn('freio', '#FF6B6D'),
+      bPorta: btn('porta', '#FF6B6D')
+    };
+  }
+}
+</script>
+</body>
+</html>
