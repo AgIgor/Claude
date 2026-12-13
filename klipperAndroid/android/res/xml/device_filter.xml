@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- WCH CH340 (Creality: Ender 3 V3 SE, Ender 3 etc.) -->
+    <usb-device vendor-id="6790" />
+    <!-- Silicon Labs CP210x -->
+    <usb-device vendor-id="4292" />
+    <!-- Klipper com USB nativo (STM32, RP2040...): 1d50:614e -->
+    <usb-device vendor-id="7504" product-id="24910" />
+    <!-- STMicroelectronics CDC -->
+    <usb-device vendor-id="1155" />
+</resources>

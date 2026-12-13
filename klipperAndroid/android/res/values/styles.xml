@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="fundo">#16181D</color>
+    <color name="laranja">#F28C28</color>
+    <style name="Tela" parent="android:Theme.Material">
+        <item name="android:colorAccent">@color/laranja</item>
+        <item name="android:colorPrimary">@color/fundo</item>
+        <item name="android:colorPrimaryDark">@color/fundo</item>
+        <item name="android:windowBackground">@color/fundo</item>
+    </style>
+    <style name="Web" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fundo</item>
+    </style>
+</resources>
