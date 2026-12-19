@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private TextView status, logView;
+    private Button bateria;
+    private boolean pediuBateria;
     private EditText repo, branch, baud, web;
     private Spinner preset;
     private ScrollView logScroll;
@@ -53,7 +55,8 @@ public class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         linux = new Linux(this);
-        Registro.arquivo(new java.io.File(getFilesDir(), "app.log"));
+        java.io.File logs = new java.io.File(linux.rootfs, "root/printer_data/logs");
+        Registro.arquivo(logs.isDirectory() ? new java.io.File(logs, "kh-app.log") : new java.io.File(getFilesDir(), "app.log"));
         setContentView(montar());
         tratarUsb(getIntent());
     }
@@ -104,6 +107,7 @@ public class MainActivity extends Activity {
         LinearLayout linha1 = linha();
         linha1.addView(botao("Iniciar", v -> {
             salvar();
+            if (!pediuBateria && !semOtimizacao()) pedirBateria();
             HostService.enviar(this, HostService.INICIAR, null);
         }), peso());
         linha1.addView(botao("Parar", v -> HostService.enviar(this, HostService.PARAR, null)), peso());
@@ -158,6 +162,13 @@ public class MainActivity extends Activity {
         boot.setChecked(p.getBoolean("boot", false));
         boot.setOnCheckedChangeListener((c, on) -> HostService.prefs(this).edit().putBoolean("boot", on).apply());
         col.addView(boot);
+        CheckBox tela = new CheckBox(this);
+        tela.setText("Manter a tela ligada (escurecida) enquanto o Klipper roda — evita que o Android adormeça o Klipper");
+        tela.setChecked(p.getBoolean("tela", true));
+        tela.setOnCheckedChangeListener((c, on) -> HostService.prefs(this).edit().putBoolean("tela", on).apply());
+        col.addView(tela);
+        bateria = botao("Liberar da otimização de bateria", v -> pedirBateria());
+        col.addView(bateria);
 
         col.addView(secao("Registro"));
         logView = new TextView(this);
@@ -203,13 +214,16 @@ public class MainActivity extends Activity {
     private void atualizar() {
         StringBuilder s = new StringBuilder();
         s.append("Estado: ").append(HostService.estado).append('\n');
-        s.append("USB: ").append(PonteUsb.status).append('\n');
+        s.append("USB: ").append(PonteUsb.status()).append('\n');
         String k = linux.klipperInstalado();
         s.append("Klipper: ").append(k != null ? k : linux.instalado() ? "?" : "não instalado").append('\n');
         String ip = ip();
         int porta = HostService.prefs(this).getInt("web", 8080);
         s.append("Mainsail: http://").append(ip != null ? ip : "IP-do-celular").append(':').append(porta);
         s.append("\nArquitetura: ").append(linux.archAlpine);
+        boolean livre = semOtimizacao();
+        if (!livre) s.append("\n⚠ Otimização de bateria LIGADA: o Android pode pausar o Klipper e dar \"Timer too close\".");
+        bateria.setVisibility(livre ? View.GONE : View.VISIBLE);
         status.setText(s);
 
         long v = Registro.versao();
@@ -217,6 +231,22 @@ public class MainActivity extends Activity {
             logVersao = v;
             logView.setText(Registro.texto());
             logScroll.post(() -> logScroll.fullScroll(View.FOCUS_DOWN));
+        }
+    }
+
+    private boolean semOtimizacao() {
+        android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+        return pm.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    /** Abre o pedido do Android para o app ficar fora do Doze (o wake lock passa a valer). */
+    private void pedirBateria() {
+        pediuBateria = true;
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + getPackageName())));
+        } catch (Exception e) {
+            startActivity(new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
         }
     }
 

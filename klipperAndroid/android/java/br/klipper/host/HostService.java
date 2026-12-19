@@ -37,12 +37,15 @@ public class HostService extends Service {
     private Linux linux;
     private Process processo;
     private PonteUsb ponte;
-    private PowerManager.WakeLock wake;
+    private PowerManager.WakeLock wake, tela;
+    private Carga carga;
     private WifiManager.WifiLock wifi;
 
     private final Runnable vigia = new Runnable() {
         @Override public void run() {
             if (ponte != null) ponte.procurar();
+            if (carga != null) carga.medir();
+            ajustarTela();
             atualizarNotificacao();
             handler.postDelayed(this, 5000);
         }
@@ -61,7 +64,9 @@ public class HostService extends Service {
     @Override public void onCreate() {
         super.onCreate();
         linux = new Linux(this);
-        Registro.arquivo(new java.io.File(getFilesDir(), "app.log"));
+        // dentro do rootfs o log do app também sai pela web (/kh-logs/kh-app.log)
+        java.io.File logs = new java.io.File(linux.rootfs, "root/printer_data/logs");
+        Registro.arquivo(logs.isDirectory() ? new java.io.File(logs, "kh-app.log") : new java.io.File(getFilesDir(), "app.log"));
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CANAL, "Klipper", NotificationManager.IMPORTANCE_LOW);
             getSystemService(NotificationManager.class).createNotificationChannel(ch);
@@ -73,7 +78,27 @@ public class HostService extends Service {
         WifiManager wm = (WifiManager) getApplicationContext().getSystemService(WIFI_SERVICE);
         wifi = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "klipperhost:wifi");
         wifi.acquire();
+        carga = new Carga(new java.io.File(linux.fakeProc, "loadavg"));
+        ajustarTela();
         handler.postDelayed(vigia, 5000);
+    }
+
+    /**
+     * Com a tela apagada o Android pode entrar em Doze e ignorar o wake lock parcial;
+     * se o Klipper fica ~30 s sem rodar, perde o relógio da placa ("Timer too close").
+     * Tela ligada (escurecida) impede o Doze. Opção na tela principal.
+     */
+    @SuppressWarnings("deprecation")
+    private void ajustarTela() {
+        boolean quer = prefs(this).getBoolean("tela", true) && "rodando".equals(estado);
+        if (quer && tela == null) {
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            tela = pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK, "klipperhost:tela");
+            tela.acquire();
+        } else if (!quer && tela != null) {
+            if (tela.isHeld()) tela.release();
+            tela = null;
+        }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
@@ -173,6 +198,7 @@ public class HostService extends Service {
             v.put("WEB_PORTA", String.valueOf(p.getInt("web", 8080)));
             processo = linux.abrir("start.sh", v);
             estado = "rodando";
+            handler.post(this::ajustarTela);
             Process meu = processo;
             new Thread(() -> {
                 try {
@@ -235,7 +261,7 @@ public class HostService extends Service {
     }
 
     private void atualizarNotificacao() {
-        String t = estado + " · USB: " + PonteUsb.status;
+        String t = estado + " · USB: " + PonteUsb.status();
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         nm.notify(1, notificacao(t));
     }
@@ -246,6 +272,7 @@ public class HostService extends Service {
         if (processo != null) processo.destroy();
         if (ponte != null) ponte.parar();
         if (wake.isHeld()) wake.release();
+        if (tela != null && tela.isHeld()) tela.release();
         if (wifi.isHeld()) wifi.release();
         super.onDestroy();
     }

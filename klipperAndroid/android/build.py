@@ -21,7 +21,7 @@ TOOLS = SDK / "build-tools" / "35.0.1"
 ANDROID_JAR = SDK / "platforms" / "android-34" / "android.jar"
 KEY = Path.home() / ".android" / "klipper-host.jks"
 KEY_PASS = "android"
-VERSION_CODE, VERSION_NAME = "1", "1.0"
+VERSION_CODE, VERSION_NAME = "7", "1.6"
 MIN_SDK = "24"     # Android 7: o mínimo dos binários do Termux
 TARGET_SDK = "28"  # acima disso o Android 10+ proíbe executar o proot da pasta do app
 

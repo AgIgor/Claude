@@ -1,0 +1,19 @@
+# Arquivo provisório. Cole aqui o printer.cfg da sua impressora (pelo Mainsail:
+# Máquina > printer.cfg) e troque só a linha "serial" da seção [mcu] por:
+#
+#   serial: /root/printer_data/comms/usb_serial
+#
+# A velocidade (baud) da placa é escolhida no app, não aqui: a Ender 3 V3 SE usa 250000.
+# Mantenha o [include mainsail.cfg] para pausar/retomar e imprimir arquivos pelo Mainsail.
+
+[include mainsail.cfg]
+
+[mcu]
+# serial: /root/printer_data/comms/usb_serial
+serial: /dev/ttyUSB1
+restart_method: command
+
+[printer]
+kinematics: none
+max_velocity: 1
+max_accel: 1

@@ -39,7 +39,14 @@ class PonteUsb {
     private volatile Serial serial;
     private volatile Socket cliente;
     private ServerSocket servidor;
-    static volatile String status = "parada";
+    private static volatile String status_ = "parada";
+    static String status() { return status_; }
+
+    /** Muda o estado do USB e anota no registro só quando ele muda. */
+    private static void estado(String s) {
+        if (!s.equals(status_)) Registro.add("USB: " + s);
+        status_ = s;
+    }
 
     private final BroadcastReceiver receptor = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -92,24 +99,22 @@ class PonteUsb {
                         new Intent(ACAO_PERMISSAO).setPackage(ctx.getPackageName()), flags);
                 um.requestPermission(d, pi);
             }
-            status = "aguardando permissão do USB";
+            estado("aguardando permissão do USB (" + d.getDeviceName() + ")");
             return;
         }
-        status = "nenhuma placa no USB";
+        estado(um.getDeviceList().isEmpty() ? "nenhum dispositivo no USB (cabo OTG ligado?)" : "dispositivo no USB não é CH340/CP210x/CDC: " + listar());
     }
 
     private void abrir(UsbDevice d) {
         try {
             Serial s = new Serial(um, d, baud);
             serial = s;
-            status = String.format("%s %04x:%04x a %d baud", s.tipo, d.getVendorId(), d.getProductId(), baud);
-            Registro.add("USB: " + status);
+            estado(String.format("%s %04x:%04x a %d baud", s.tipo, d.getVendorId(), d.getProductId(), baud));
             Thread t = new Thread(() -> lerUsb(s), "ponte-usb");
             t.setDaemon(true);
             t.start();
         } catch (Exception e) {
-            status = "erro ao abrir USB: " + e.getMessage();
-            Registro.add(status);
+            estado("erro ao abrir USB: " + e.getMessage());
         }
     }
 
@@ -182,8 +187,7 @@ class PonteUsb {
         if (serial != s) return;
         serial = null;
         s.fechar();
-        status = motivo;
-        Registro.add("USB: " + motivo);
+        estado(motivo);
         // derruba o lado do Klipper para ele perceber e reconectar depois
         Socket c = cliente;
         if (c != null) fecharCliente(c);
@@ -198,7 +202,14 @@ class PonteUsb {
         Serial s = serial;
         serial = null;
         if (s != null) s.fechar();
-        status = "parada";
+        estado("parada");
+    }
+
+    private String listar() {
+        StringBuilder b = new StringBuilder();
+        for (UsbDevice d : um.getDeviceList().values())
+            b.append(String.format("%04x:%04x ", d.getVendorId(), d.getProductId()));
+        return b.toString().trim();
     }
 
     static UsbInterface acharInterface(UsbDevice d, int classe) {

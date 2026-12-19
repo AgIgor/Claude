@@ -92,7 +92,7 @@ class Linux {
                 "cpu  1957 0 2877 93280 262 342 254 87 0 0\n"
                         + "cpu0 1957 0 2877 93280 262 342 254 87 0 0\n"
                         + "intr 0\nctxt 0\nbtime 0\nprocesses 0\nprocs_running 1\nprocs_blocked 0\nsoftirq 0\n");
-        escrever(new File(fakeProc, "loadavg"), "0.12 0.07 0.02 2/165 765\n");
+        escrever(new File(fakeProc, "loadavg"), "0.00 0.00 0.00 1/1 1\n");
         escrever(new File(fakeProc, "uptime"), "124.08 932.80\n");
         escrever(new File(fakeProc, "version"), "Linux version " + System.getProperty("os.version")
                 + " (android) #1 SMP PREEMPT\n");
@@ -146,12 +146,15 @@ class Linux {
         c.add(rootfs.getPath());
         c.add("-b"); c.add("/dev");
         c.add("-b"); c.add("/proc");
-        c.add("-b"); c.add("/sys");
+        // /sys fica de fora: o Android nega parte dele e o Python 3.12 trata a negação
+        // como erro fatal (o Moonraker caía lendo /sys/block/mmcblk0/device/cid no Android 9).
+        // Sem o bind, esses caminhos só "não existem"; o Klipper não usa /sys.
         c.add("-b"); c.add("/dev/urandom:/dev/random");
         c.add("-b"); c.add("/proc/self/fd:/dev/fd");
         c.add("-b"); c.add(new File(rootfs, "tmp").getPath() + ":/dev/shm");
         for (String p : new String[] { "stat", "loadavg", "uptime", "version", "vmstat" }) {
-            if (!legivel(new File("/proc/" + p))) {
+            // loadavg sempre: o do Android é do sistema todo; o do app é gravado pela Carga
+            if (p.equals("loadavg") || !legivel(new File("/proc/" + p))) {
                 c.add("-b");
                 c.add(new File(fakeProc, p).getPath() + ":/proc/" + p);
             }

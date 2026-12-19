@@ -5,6 +5,7 @@ pkill -f klippy.py
 pkill -f moonraker.py
 pkill socat
 pkill nginx
+pkill tee
 sleep 1
 pkill -9 -f klippy.py
 pkill -9 -f moonraker.py
