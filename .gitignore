@@ -29,3 +29,6 @@ Controle Ar/Resultado/captura_2026-11-01-15-04-58.csv
 
 # Binario gerado pelo compilar.bat
 AtalhosTeclado/AtalhosVolume.exe
+
+# Binario gerado pelo build.bat
+Comandos Windows/DesligarTimer.exe
