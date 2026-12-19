@@ -1,0 +1,1152 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1424">
+<title>Simulador — Geladeira Web</title>
+<meta name="claude:search" content="Simulador interativo de uma geladeira frost free controlada por ESP32: mostra temperaturas, compressor, ventilador, damper, degelo e o acúmulo de gelo no evaporador, com velocidade ajustável. Dá para abrir portas, simular gelo pronto, falhas de sensor NTC e comparar ajustes de degelo. Visual escuro com geladeira animada, medidores circulares e gráfico de 24 horas.">
+<style>
+:root{
+ --bg1:#07101f;--bg2:#0c2233;--glass:rgba(255,255,255,.055);--bd:rgba(255,255,255,.09);
+ --tx:#eaf2fb;--mut:#8ea3b8;--frio:#5ec8ff;--gelo:#a6e3ff;--ok:#3ddc97;--warn:#ffb547;--err:#ff5d73;--quente:#ff7a45;--acc:#6c8cff;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--tx);font-size:15px;
+ background:radial-gradient(1200px 700px at 80% -10%,#16406a55,transparent 60%),radial-gradient(900px 600px at -10% 110%,#0f5d6b44,transparent 60%),linear-gradient(160deg,var(--bg1),var(--bg2));
+ background-attachment:fixed}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;padding:12px 16px;
+ backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);background:rgba(7,16,31,.6);border-bottom:1px solid var(--bd)}
+header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px;flex:1}
+.logo{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,#5ec8ff,#6c8cff);box-shadow:0 4px 18px #5ec8ff55}
+.logo svg{animation:girar 12s linear infinite}
+#conn{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 #3ddc9788;animation:pulso 2s infinite}
+#conn.off{background:var(--err);animation:none}
+#hora{color:var(--mut);font-size:13px;font-variant-numeric:tabular-nums}
+.icone{background:none;border:0;color:var(--tx);padding:6px;border-radius:10px;cursor:pointer}
+.icone:hover{background:var(--glass)}
+main{max-width:980px;margin:auto;padding:14px;display:grid;gap:14px;grid-template-columns:1fr}
+@media(min-width:860px){main{grid-template-columns:340px 1fr;align-items:start}.span2{grid-column:1/-1}.gel{grid-row:span 4;position:sticky;top:70px}}
+.card{background:var(--glass);border:1px solid var(--bd);border-radius:20px;padding:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+ box-shadow:0 10px 40px rgba(0,0,0,.25);animation:entrar .6s cubic-bezier(.2,.8,.2,1) both}
+.card h2{margin:0 0 12px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);display:flex;align-items:center;gap:8px}
+.card:nth-child(2){animation-delay:.05s}.card:nth-child(3){animation-delay:.1s}.card:nth-child(4){animation-delay:.15s}.card:nth-child(5){animation-delay:.2s}
+@keyframes entrar{from{opacity:0;transform:translateY(14px) scale(.98)}}
+@keyframes girar{to{transform:rotate(360deg)}}
+@keyframes pulso{0%{box-shadow:0 0 0 0 #3ddc9788}70%{box-shadow:0 0 0 9px #3ddc9700}100%{box-shadow:0 0 0 0 #3ddc9700}}
+
+/* ---------- alerta de porta ---------- */
+#alerta{display:none;grid-column:1/-1;border-radius:16px;padding:12px 16px;font-weight:600;align-items:center;gap:10px;
+ background:linear-gradient(90deg,#ffb54733,#ffb54711);border:1px solid #ffb54766;color:#ffd79a;animation:entrar .4s both}
+#alerta.forte{background:linear-gradient(90deg,#ff5d7344,#ff5d7311);border-color:#ff5d7388;color:#ffc2cb;animation:piscar 1.2s infinite}
+@keyframes piscar{50%{border-color:#ff5d73;box-shadow:0 0 24px #ff5d7344}}
+
+/* ---------- geladeira animada ---------- */
+.gel{display:flex;justify-content:center}
+.gel svg{width:100%;max-width:300px;height:auto;overflow:visible}
+.fan-rot{transform-origin:178px 233px;transform-box:view-box}
+svg.fan .fan-rot{animation:girar .35s linear infinite}
+.ar{opacity:0}
+svg.fan .ar-fz{animation:sobeFz 1.6s linear infinite}
+svg.fan.dmp .ar-rf{animation:sobeRf 2.2s linear infinite}
+@keyframes sobeFz{0%{opacity:0;transform:translate(0,0)}15%{opacity:.9}100%{opacity:0;transform:translate(-110px,-20px)}}
+@keyframes sobeRf{0%{opacity:0;transform:translate(0,0)}10%{opacity:.9}55%{transform:translate(0,-150px)}100%{opacity:0;transform:translate(-120px,-170px)}}
+.flap{transform-origin:191px 207px;transform-box:view-box;transition:transform 1.4s cubic-bezier(.5,0,.2,1)}
+svg.dmp .flap{transform:rotate(-75deg)}
+svg.dmpmov .flap{animation:balanca .5s ease-in-out infinite alternate}
+@keyframes balanca{to{transform:rotate(-35deg)}}
+.res{stroke:#6b7a8c;transition:stroke .6s,filter .6s}
+svg.res .res{stroke:#ff6a3d;filter:drop-shadow(0 0 4px #ff6a3d) drop-shadow(0 0 10px #ff3d1f)}
+.calor{opacity:0}
+svg.res .calor{animation:calor 1.8s ease-out infinite}
+@keyframes calor{0%{opacity:0;transform:translateY(0)}30%{opacity:.8}100%{opacity:0;transform:translateY(-40px)}}
+.compr{transform-box:fill-box;transform-origin:center}
+svg.comp .compr{animation:vibra .09s linear infinite}
+@keyframes vibra{25%{transform:translate(.6px,-.4px)}75%{transform:translate(-.6px,.4px)}}
+.comp-luz{fill:#334155;transition:fill .4s}
+svg.comp .comp-luz{fill:var(--ok);filter:drop-shadow(0 0 4px var(--ok))}
+.interior{transition:fill .8s}
+.luz-rf,.luz-fz{opacity:0;transition:opacity .5s}
+svg.luz .luz-rf{opacity:1} /* a única lâmpada fica no refrigerador */
+#bordaRf,#bordaFz{transition:stroke-width .3s}svg.prf #bordaRf,svg.pfz #bordaFz{animation:piscaBorda 1.4s ease-in-out infinite}
+@keyframes piscaBorda{50%{stroke-opacity:.35}}
+.floco{opacity:0}
+svg.comp .floco{animation:neve 3.5s linear infinite}
+@keyframes neve{0%{opacity:0;transform:translateY(-10px)}20%{opacity:.8}100%{opacity:0;transform:translateY(50px)}}
+.gelo-cubo{opacity:.15;transition:opacity .5s,transform .5s;transform-box:fill-box;transform-origin:center}
+svg.gelo .gelo-cubo{opacity:1;animation:brilho 2s ease-in-out infinite}
+@keyframes brilho{50%{filter:drop-shadow(0 0 6px #a6e3ff)}}
+.tlabel{font:700 21px "Segoe UI",system-ui,sans-serif;fill:#eaf2fb;font-variant-numeric:tabular-nums}
+.tsub{font:600 9px "Segoe UI",system-ui,sans-serif;fill:#8ea3b8;letter-spacing:.12em}
+.gelo-evap{fill:#dff6ff;opacity:.85;transition:all 1s}
+
+/* ---------- temperaturas ---------- */
+.temps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.gauge{position:relative;text-align:center}
+.gauge svg{width:100%;max-width:120px}
+.gauge .trilho{stroke:rgba(255,255,255,.08)}
+.gauge .arco{transition:stroke-dashoffset 1.2s cubic-bezier(.2,.8,.2,1),stroke .8s}
+.gauge .marca{transition:transform 1s;transform-origin:50px 50px}
+.gauge b{position:absolute;left:0;right:0;top:32%;font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.gauge .nome{font-size:12px;color:var(--mut);margin-top:-6px}
+.gauge .sub{font-size:11.5px;margin-top:2px;min-height:16px}
+.sub.pede{color:var(--frio)}.sub.err{color:var(--err);font-weight:600}
+.delta{margin-top:12px;display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.18);font-size:13.5px}
+.delta b{font-size:16px}
+
+/* ---------- estado ---------- */
+.estado{display:flex;align-items:center;gap:14px}
+.est-ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:linear-gradient(135deg,#5ec8ff33,#6c8cff22);border:1px solid var(--bd);transition:background .6s}
+.est-ic.dg{background:linear-gradient(135deg,#ff7a4544,#ff3d1f22);animation:respira 2s ease-in-out infinite}
+.est-ic.go{background:linear-gradient(135deg,#5ec8ff44,#3ddc9722)}
+.est-ic.em{background:linear-gradient(135deg,#ff5d7355,#ff5d7311);animation:respira 1s infinite}
+@keyframes respira{50%{transform:scale(1.06)}}
+.est-nome{font-size:21px;font-weight:700}
+.est-t{color:var(--mut);font-size:13px;margin-top:2px}
+.prog{height:6px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:12px;display:none}
+.prog i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(90deg,#ff7a45,#ffb547);transition:width 1s}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:14px}
+.chip{display:flex;align-items:center;gap:6px;padding:7px 11px;border-radius:99px;font-size:13px;color:var(--mut);background:rgba(255,255,255,.04);border:1px solid var(--bd);transition:all .4s}
+.chip i{width:8px;height:8px;border-radius:50%;background:#3a4656;transition:all .4s}
+.chip.on{color:var(--tx);background:rgba(61,220,151,.12);border-color:rgba(61,220,151,.4)}
+.chip.on i{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.chip.quente{background:rgba(255,122,69,.14);border-color:rgba(255,122,69,.5)}.chip.quente i{background:var(--quente);box-shadow:0 0 8px var(--quente)}
+.chip.mov{background:rgba(255,181,71,.14);border-color:rgba(255,181,71,.5)}.chip.mov i{background:var(--warn);animation:pulsoW 1s infinite}
+@keyframes pulsoW{50%{opacity:.3}}
+
+/* ---------- linhas de dados ---------- */
+.linhas{display:grid;gap:2px}
+.lin{display:flex;justify-content:space-between;gap:10px;padding:9px 2px;border-bottom:1px dashed rgba(255,255,255,.07);font-size:14px}
+.lin:last-child{border:0}.lin span{color:var(--mut)}.lin b{text-align:right;font-weight:600}
+.barra{height:8px;border-radius:9px;background:rgba(255,255,255,.07);overflow:hidden;margin:4px 0 10px}
+.barra i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--frio),var(--acc));transition:width 1s;width:0}
+.ult{padding:12px;border-radius:14px;background:rgba(0,0,0,.2);margin-top:8px;font-size:13.5px;line-height:1.5}
+.ult .tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:700;margin-left:4px}
+.tag.ok{background:#3ddc9722;color:var(--ok)}.tag.mau{background:#ff5d7326;color:var(--err)}.tag.neutro{background:#ffffff14;color:var(--mut)}
+
+/* ---------- botões ---------- */
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 10px;border-radius:14px;
+ border:1px solid var(--bd);background:rgba(255,255,255,.05);color:var(--tx);font:600 14px inherit;font-family:inherit;cursor:pointer;transition:transform .15s,background .3s}
+.btn:hover{background:rgba(255,255,255,.09)}.btn:active{transform:scale(.96)}
+.btn.pri{background:linear-gradient(135deg,#ff7a45,#ff4f6d);border:0;box-shadow:0 6px 20px #ff5d7340}
+.btn.azul{background:linear-gradient(135deg,#4ea8ff,#6c8cff);border:0;box-shadow:0 6px 20px #6c8cff40}
+.btn .onda{position:absolute;border-radius:50%;background:rgba(255,255,255,.35);transform:scale(0);animation:onda .6s ease-out;pointer-events:none}
+@keyframes onda{to{transform:scale(4);opacity:0}}
+
+/* ---------- gráfico ---------- */
+#graf{width:100%;height:220px;display:block}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:8px}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+/* ---------- log ---------- */
+.log{max-height:330px;overflow:auto;font-size:13px;margin:0 -4px;padding:0 4px}
+.ev{display:flex;gap:10px;padding:8px 2px;border-bottom:1px solid rgba(255,255,255,.05);animation:entrar .4s both}
+.ev .t{color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12px;padding-top:1px}
+.ev.alerta .m{color:#ffc2cb}.ev.deg .m{color:#ffc9a8}
+
+/* ---------- configurações ---------- */
+dialog{border:0;padding:0;background:transparent;color:var(--tx);max-width:560px;width:100%;max-height:92vh}
+dialog::backdrop{background:rgba(3,8,16,.65);backdrop-filter:blur(4px)}
+dialog[open]{animation:sobe .35s cubic-bezier(.2,.8,.2,1)}
+@keyframes sobe{from{transform:translateY(40px);opacity:0}}
+.folha{background:#0f1c2c;border:1px solid var(--bd);border-radius:22px;display:flex;flex-direction:column;max-height:92vh}
+.folha-top{display:flex;align-items:center;padding:14px 16px;border-bottom:1px solid var(--bd)}
+.folha-top h3{margin:0;flex:1;font-size:17px}
+.folha-corpo{overflow:auto;padding:6px 16px 16px}
+.folha-pe{padding:12px 16px;border-top:1px solid var(--bd);display:flex;gap:10px;align-items:center}
+.grupo{margin-top:14px}
+.grupo h4{margin:6px 0;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--frio)}
+.campo{display:grid;grid-template-columns:1fr 118px;gap:10px;align-items:center;padding:7px 0;font-size:14px;border-bottom:1px solid rgba(255,255,255,.04)}
+.campo small{display:block;color:var(--mut);font-size:11.5px}
+.campo input,.campo select{width:100%;background:#081321;color:var(--tx);border:1px solid #24364b;border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;transition:border .2s,box-shadow .2s}
+.campo input:focus,.campo select:focus{outline:0;border-color:var(--frio);box-shadow:0 0 0 3px #5ec8ff26}
+.campo input.mudou{border-color:var(--warn)}
+#otaBar{height:8px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}
+#otaBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--frio));transition:width .2s}
+
+/* ---------- toast ---------- */
+#toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,120px);background:#13253a;border:1px solid var(--bd);padding:12px 18px;border-radius:14px;
+ box-shadow:0 10px 40px rgba(0,0,0,.4);transition:transform .4s cubic-bezier(.2,.8,.2,1);z-index:50;font-size:14px;max-width:90vw}
+#toast.vis{transform:translate(-50%,0)}
+footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 0 28px}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header>
+ <div class="logo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M4.9 7l14.2 10M4.9 17L19.1 7M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5"/></svg></div>
+ <h1>Geladeira<span id="simTag" style="display:none;margin-left:8px;font-size:11px;padding:3px 8px;border-radius:99px;background:#6c8cff33;color:#b9c7ff;vertical-align:2px">SIMULAÇÃO</span></h1><span id="hora"></span><span id="conn" title="conexão"></span>
+ <button class="icone" onclick="abrirCfg()" title="Configurações" aria-label="Configurações"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<main id="main">
+<style>
+.simp{grid-column:1/-1;border-color:#6c8cff55;background:linear-gradient(135deg,rgba(108,140,255,.12),rgba(94,200,255,.05))}
+.simp .lin2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.simp .seg{display:flex;background:rgba(0,0,0,.25);border-radius:12px;padding:3px;gap:2px}
+.simp .seg button{background:none;border:0;color:var(--mut);padding:8px 11px;border-radius:9px;font:600 13px inherit;font-family:inherit;cursor:pointer;transition:all .2s}
+.simp .seg button.on{background:var(--acc);color:#fff;box-shadow:0 4px 14px #6c8cff55}
+.simp .tg{padding:9px 13px;border-radius:12px;border:1px solid var(--bd);background:rgba(255,255,255,.05);color:var(--tx);font:600 13px inherit;font-family:inherit;cursor:pointer;transition:all .25s}
+.simp .tg.on{background:#ffb54733;border-color:#ffb547;color:#ffd79a}
+.simp .tg:active{transform:scale(.96)}
+.simp select,.simp input[type=range]{background:#081321;color:var(--tx);border:1px solid #24364b;border-radius:9px;padding:6px}
+.simp .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:6px}
+.simp .bloco{background:rgba(0,0,0,.2);border-radius:14px;padding:12px}
+.simp .bloco h5{margin:0 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--frio)}
+.simp .med{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}.simp .med span{color:var(--mut)}
+.simp .bar{height:7px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin:2px 0 6px}
+.simp .bar i{display:block;height:100%;border-radius:9px;transition:width .4s}
+.simp table{width:100%;border-collapse:collapse;font-size:12.5px}
+.simp td,.simp th{padding:5px 4px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}
+.simp th{color:var(--mut);font-weight:600}
+.simp .ruim{color:var(--err);font-weight:700}.simp .bom{color:var(--ok);font-weight:700}
+.simp .dica{font-size:12.5px;color:var(--mut);line-height:1.5}
+</style>
+<section class="card simp" id="simPainel">
+ <h2>🧪 Simulador — controle da física</h2>
+ <div class="lin2">
+  <button class="tg" id="sPlay">⏸ Pausar</button>
+  <div class="seg" id="sVel">
+   <button data-v="1">1×</button><button data-v="10">10×</button><button data-v="60" class="on">60×</button><button data-v="300">300×</button><button data-v="1200">1200×</button><button data-v="3600">3600×</button>
+  </div>
+  <button class="tg" data-pula="3600">+1 h</button><button class="tg" data-pula="28800">+8 h</button><button class="tg" data-pula="86400">+24 h</button>
+  <span class="dica" id="sRelogio"></span>
+ </div>
+ <div class="lin2">
+  <button class="tg" id="sPRf">🚪 Porta do refrigerador</button>
+  <button class="tg" id="sPFz">🚪 Porta do freezer</button>
+  <span class="dica">(um interruptor para as duas portas: qualquer uma acende a lâmpada e o controlador vê “porta aberta”)</span>
+  <button class="tg" id="sGelo">🧊 Gelo pronto</button>
+  <button class="tg" id="sDmp" title="Inverte a posição física do damper sem avisar o controlador">⇅ Desalinhar damper</button>
+ </div>
+ <div class="lin2">
+  <label class="dica">NTC freezer <select data-ntc="fz"><option>ok</option><option>aberto</option><option>curto</option></select></label>
+  <label class="dica">NTC refrigerador <select data-ntc="rf"><option>ok</option><option>aberto</option><option>curto</option></select></label>
+  <label class="dica">NTC evaporador <select data-ntc="ev"><option>ok</option><option>aberto</option><option>curto</option></select></label>
+ </div>
+ <div class="lin2">
+  <label class="dica">Ambiente <input type="range" id="sAmb" min="15" max="40" step="1" value="25"> <b id="sAmbV">25 °C</b></label>
+  <label class="dica">Umidade / uso <input type="range" id="sUmid" min="0.5" max="3" step="0.1" value="1"> <b id="sUmidV">1,0×</b></label>
+ </div>
+ <div class="lin2">
+  <button class="tg" id="sNovo">✅ Ajustes novos (10 °C + 3 min, 10 min de gotejamento)</button>
+  <button class="tg" id="sOrig">⚠️ Placa original (hipótese: 7 °C, sem extra, 2 min)</button>
+  <button class="tg" id="sQuente">🌡 Ligar com tudo quente</button>
+ </div>
+ <div class="grade">
+  <div class="bloco"><h5>Gelo no evaporador</h5>
+   <div class="med"><span>Metade de cima</span><b id="sGT">--</b></div><div class="bar"><i id="sGTb" style="background:#a6e3ff"></i></div>
+   <div class="med"><span>Metade de baixo</span><b id="sGB">--</b></div><div class="bar"><i id="sGBb" style="background:#a6e3ff"></i></div>
+   <div class="med"><span>Gelo no dreno</span><b id="sGD">--</b></div><div class="bar"><i id="sGDb" style="background:#ff5d73"></i></div>
+   <div class="med"><span>Fluxo de ar</span><b id="sFl">--</b></div><div class="bar"><i id="sFlb" style="background:#3ddc97"></i></div>
+  </div>
+  <div class="bloco"><h5>Água e temperaturas reais</h5>
+   <div class="med"><span>Água descendo pelo dreno</span><b id="sAg">--</b></div>
+   <div class="med"><span>Tanque sobre o compressor</span><b id="sTq">--</b></div>
+   <div class="med"><span>Evaporador cima / baixo</span><b id="sEv">--</b></div>
+   <div class="med"><span>Dreno</span><b id="sDr">--</b></div>
+   <div class="med"><span>Damper real / memória</span><b id="sDm">--</b></div>
+  </div>
+  <div class="bloco" style="grid-column:span 2;min-width:0"><h5>Degelos nesta simulação</h5>
+   <div style="overflow:auto"><table><thead><tr><th>Início</th><th>Duração</th><th>Fim por</th><th>Gelo antes</th><th>Sobrou embaixo</th></tr></thead><tbody id="sDg"><tr><td colspan="5" class="dica">Nenhum ainda — use 1200× ou “+8 h”.</td></tr></tbody></table></div>
+  </div>
+ </div>
+ <p class="dica" style="margin:10px 0 0">A página abaixo é a mesma interface do ESP32, falando com a lógica de controle portada para JavaScript. A física é simplificada: o NTC do evaporador fica na metade de cima, e a de baixo recebe menos calor da resistência e mais umidade, por isso o gelo se acumula embaixo quando o degelo termina cedo.</p>
+</section>
+
+<div id="alerta"><span>🚪</span><span id="alertaTx"></span></div>
+
+<!-- Geladeira animada -->
+<section class="card gel">
+<svg id="fr" viewBox="0 0 240 380" aria-label="Geladeira">
+ <defs>
+  <linearGradient id="gCorpo" x1="0" x2="1"><stop offset="0" stop-color="#d9e2ec"/><stop offset=".5" stop-color="#f5f8fb"/><stop offset="1" stop-color="#bfcad6"/></linearGradient>
+  <linearGradient id="gInt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2236"/><stop offset="1" stop-color="#0a1828"/></linearGradient>
+  <radialGradient id="gLuz" cx=".3" cy=".2" r=".9"><stop offset="0" stop-color="#fff6d8" stop-opacity=".55"/><stop offset="1" stop-color="#fff6d8" stop-opacity="0"/></radialGradient>
+  <linearGradient id="gPorta" x1="0" x2="1"><stop offset="0" stop-color="#e8eef4"/><stop offset="1" stop-color="#c9d4df"/></linearGradient>
+  <pattern id="aletas" width="4" height="6" patternUnits="userSpaceOnUse"><rect width="4" height="6" fill="#8aa0b6"/><rect width="2" height="6" fill="#a9bccd"/></pattern>
+ </defs>
+ <!-- corpo -->
+ <rect x="14" y="8" width="212" height="332" rx="16" fill="url(#gCorpo)"/>
+ <!-- refrigerador (em cima) -->
+ <rect class="interior" x="24" y="18" width="192" height="168" rx="9" fill="url(#gInt)"/>
+ <rect class="luz-rf" x="24" y="18" width="192" height="168" rx="9" fill="url(#gLuz)"/>
+ <g stroke="#2b4a66" stroke-width="2"><line x1="32" y1="72" x2="170" y2="72"/><line x1="32" y1="126" x2="170" y2="126"/></g>
+ <text class="tsub" x="36" y="40">REFRIGERADOR</text>
+ <text class="tlabel" x="36" y="64" id="svRf">--</text>
+ <!-- divisória -->
+ <rect x="14" y="186" width="212" height="12" fill="#cfd8e2"/>
+ <!-- freezer (embaixo) -->
+ <rect class="interior" x="24" y="198" width="192" height="132" rx="9" fill="url(#gInt)"/>
+ <rect class="luz-fz" x="24" y="198" width="192" height="132" rx="9" fill="url(#gLuz)"/>
+ <text class="tsub" x="36" y="220">FREEZER</text>
+ <text class="tlabel" x="36" y="244" id="svFz">--</text>
+ <!-- gaveta de gelo -->
+ <g class="gelo-cubo"><rect x="38" y="262" width="54" height="24" rx="5" fill="#16324a" stroke="#2f5675"/>
+  <g fill="#bfeaff"><rect x="44" y="267" width="9" height="9" rx="2"/><rect x="56" y="267" width="9" height="9" rx="2"/><rect x="68" y="267" width="9" height="9" rx="2"/><rect x="80" y="267" width="7" height="9" rx="2"/></g>
+  <text x="65" y="298" text-anchor="middle" class="tsub" style="fill:#a6e3ff">GELO</text></g>
+ <!-- flocos -->
+ <g fill="#a6e3ff"><circle class="floco" cx="110" cy="230" r="1.6"/><circle class="floco" cx="128" cy="222" r="1.2" style="animation-delay:1.1s"/><circle class="floco" cx="100" cy="250" r="1.4" style="animation-delay:2.2s"/><circle class="floco" cx="138" cy="240" r="1.1" style="animation-delay:.6s"/></g>
+ <!-- duto traseiro (evaporador → damper → refrigerador) -->
+ <rect x="184" y="30" width="16" height="282" rx="6" fill="#0a1a2a" stroke="#1f3a55"/>
+ <!-- evaporador -->
+ <rect x="160" y="246" width="38" height="62" rx="3" fill="url(#aletas)" stroke="#5d748a"/>
+ <rect id="geloTopo" class="gelo-evap" x="160" y="246" width="38" height="0" rx="2"/>
+ <rect id="geloBase" class="gelo-evap" x="160" y="308" width="38" height="0" rx="2"/>
+ <text class="tsub" x="179" y="318" text-anchor="middle" style="font-size:7px">EVAP.</text>
+ <!-- resistência -->
+ <path class="res" d="M158 324 q5 -6 10 0 t10 0 t10 0 t10 0" fill="none" stroke-width="3" stroke-linecap="round"/>
+ <g fill="#ff9a6b"><circle class="calor" cx="166" cy="318" r="2"/><circle class="calor" cx="182" cy="318" r="2" style="animation-delay:.6s"/><circle class="calor" cx="194" cy="318" r="1.6" style="animation-delay:1.2s"/></g>
+ <!-- ventilador -->
+ <circle cx="178" cy="233" r="12" fill="#0d2236" stroke="#3a5a78"/>
+ <g class="fan-rot" fill="#7fb6e6"><path d="M178 233 q-2 -10 4 -11 q3 5 -4 11z"/><path d="M178 233 q10 -2 11 4 q-5 3 -11 -4z"/><path d="M178 233 q2 10 -4 11 q-3 -5 4 -11z"/><path d="M178 233 q-10 2 -11 -4 q5 -3 11 4z"/><circle cx="178" cy="233" r="2.4" fill="#cfe6fa"/></g>
+ <!-- ar frio -->
+ <g fill="#9fdcff">
+  <circle class="ar ar-fz" cx="170" cy="230" r="2.2"/><circle class="ar ar-fz" cx="170" cy="238" r="1.8" style="animation-delay:.5s"/><circle class="ar ar-fz" cx="170" cy="226" r="1.5" style="animation-delay:1.05s"/>
+  <circle class="ar ar-rf" cx="192" cy="222" r="2"/><circle class="ar ar-rf" cx="192" cy="222" r="1.6" style="animation-delay:.7s"/><circle class="ar ar-rf" cx="192" cy="222" r="1.8" style="animation-delay:1.45s"/>
+ </g>
+ <!-- damper -->
+ <rect x="181" y="200" width="22" height="14" rx="3" fill="#13283c" stroke="#4b6c8b"/>
+ <line class="flap" x1="183" y1="207" x2="199" y2="207" stroke="#ffd27a" stroke-width="3" stroke-linecap="round"/>
+ <!-- porta aberta: contorno pulsando -->
+ <rect id="bordaRf" x="24" y="18" width="192" height="168" rx="9" fill="none" stroke="#ffb547" stroke-width="0" />
+ <rect id="bordaFz" x="24" y="198" width="192" height="132" rx="9" fill="none" stroke="#ffb547" stroke-width="0" />
+ <!-- compartimento do compressor -->
+ <rect x="14" y="340" width="212" height="32" rx="8" fill="#9aa8b6"/>
+ <g class="compr"><ellipse cx="186" cy="358" rx="22" ry="12" fill="#2b3644"/><rect x="164" y="352" width="44" height="10" fill="#2b3644"/><circle class="comp-luz" cx="186" cy="356" r="3"/></g>
+ <rect x="130" y="346" width="28" height="12" rx="3" fill="#7d8b99"/>
+ <rect id="tanque" x="132" y="356" width="24" height="0" fill="#5ec8ff" opacity=".8"/>
+ <text class="tsub" x="40" y="360" style="fill:#3b4a5a">COMPRESSOR · TANQUE</text>
+ <!-- pés -->
+ <rect x="26" y="372" width="18" height="6" rx="2" fill="#5b6774"/><rect x="196" y="372" width="18" height="6" rx="2" fill="#5b6774"/>
+</svg>
+</section>
+
+<section class="card">
+ <h2>Temperaturas</h2>
+ <div class="temps">
+  <div class="gauge" id="gFz"></div><div class="gauge" id="gRf"></div><div class="gauge" id="gEv"></div>
+ </div>
+ <div class="delta"><span>Freezer − evaporador</span><b id="delta">--</b></div>
+</section>
+
+<section class="card">
+ <h2>Estado</h2>
+ <div class="estado"><div class="est-ic" id="estIc">❄️</div>
+  <div><div class="est-nome" id="est">Conectando…</div><div class="est-t" id="estT"></div></div></div>
+ <div class="prog" id="prog"><i></i></div>
+ <div class="chips">
+  <span class="chip" id="cComp"><i></i>Compressor</span><span class="chip" id="cFan"><i></i>Ventilador</span>
+  <span class="chip" id="cRes"><i></i>Resistência</span><span class="chip" id="cDmp"><i></i>Damper</span>
+  <span class="chip" id="cLuz"><i></i>Luz</span><span class="chip" id="cGelo"><i></i>Gelo pronto</span>
+ </div>
+</section>
+
+<section class="card">
+ <h2>Comandos</h2>
+ <div class="btns">
+  <button class="btn pri" onclick="cmd('degelo',this)">🔥 Forçar degelo</button>
+  <button class="btn" onclick="cmd('parar',this)">⏹ Parar degelo</button>
+  <button class="btn azul" onclick="cmd('testarDamper',this)">↻ Testar damper</button>
+  <button class="btn" onclick="cmd('corrigirDamper',this)">⇄ Corrigir damper</button>
+ </div>
+</section>
+
+<section class="card">
+ <h2>Degelo</h2>
+ <div class="linhas">
+  <div class="lin"><span>Compressor desde o último</span><b id="hcd">--</b></div>
+  <div class="barra"><i id="bHcd"></i></div>
+  <div class="lin"><span>Tempo desde o último</span><b id="hd">--</b></div>
+  <div class="lin"><span>Próximo degelo</span><b id="prox">--</b></div>
+  <div class="lin"><span>Horas totais de compressor</span><b id="htot">--</b></div>
+ </div>
+ <div class="ult" id="ult">Nenhum degelo registrado ainda.</div>
+</section>
+
+<section class="card span2">
+ <h2>Últimas 24 horas</h2>
+ <canvas id="graf"></canvas>
+ <div class="leg"><span><i style="background:#5ec8ff"></i>Freezer</span><span><i style="background:#3ddc97"></i>Refrigerador</span><span><i style="background:#c49bff"></i>Evaporador</span><span><i style="background:#5ec8ff22;border:1px solid #5ec8ff55"></i>Compressor</span><span><i style="background:#ff7a4555;border:1px solid #ff7a45"></i>Degelo</span></div>
+</section>
+
+<section class="card span2">
+ <h2>Eventos</h2>
+ <div class="log" id="log"></div>
+</section>
+</main>
+<footer id="rodape"></footer>
+
+<dialog id="dlg"><div class="folha">
+ <div class="folha-top"><h3>Configurações</h3><button class="icone" onclick="dlg.close()" aria-label="Fechar">✕</button></div>
+ <form id="cfg" class="folha-corpo" onsubmit="salvar(event)">
+  <div id="campos"></div>
+  <div class="grupo"><h4>Wi-Fi e acesso</h4>
+   <label class="campo"><span>Modo de rede<small>Só ponto de acesso: não usa o roteador</small></span>
+    <select name="wmodo" id="wmodo"><option value="0">Roteador (AP se falhar)</option><option value="1">Só ponto de acesso</option></select></label>
+   <label class="campo"><span>Rede do roteador (SSID)</span><input name="ssid" id="ssid" autocomplete="off"></label>
+   <label class="campo"><span>Senha do roteador</span><input name="senha" type="password" placeholder="sem alteração"></label>
+   <label class="campo"><span>Senha do ponto de acesso<small>mín. 8 caracteres; rede “Geladeira-Setup”</small></span><input name="apsenha" type="password" placeholder="sem alteração"></label>
+   <label class="campo"><span>Usuário da página</span><input name="wuser" id="wuser" autocomplete="off"></label>
+   <label class="campo"><span>Senha da página</span><input name="wpass" type="password" placeholder="sem alteração"></label>
+   <small style="color:var(--mut)">Mudanças de rede valem depois de reiniciar.</small>
+  </div>
+  <div class="grupo"><h4>Atualização do firmware (OTA)</h4>
+   <div style="font-size:13px;color:var(--mut);margin-bottom:8px">Envie o arquivo <b>.bin</b> gerado em <i>Sketch → Exportar binário compilado</i>. Durante a atualização todas as cargas são desligadas.</div>
+   <input type="file" id="otaArq" accept=".bin" style="width:100%;color:var(--mut)">
+   <div id="otaBar"><i></i></div><small id="otaMsg" style="color:var(--mut)"></small>
+   <div style="margin-top:8px"><button type="button" class="btn azul" style="width:100%" onclick="enviarOta()">⬆ Enviar firmware</button></div>
+  </div>
+ </form>
+ <div class="folha-pe"><button class="btn" type="button" onclick="reiniciar()">↻ Reiniciar</button><span style="flex:1"></span><button class="btn azul" type="submit" form="cfg">Salvar</button></div>
+</div></dialog>
+
+<div id="toast"></div>
+
+<script>
+/* =====================================================================
+   SIMULADOR da Geladeira Web
+   - Física simples: freezer, refrigerador, evaporador (metade de cima e de
+     baixo, cada uma com gelo), dreno, tanque de degelo.
+   - Controle: porte linha a linha do firmware (src/Geladeira_Web.ino). Ao mudar
+     a lógica lá, mude aqui também.
+   - Expõe window.SIM.api com a mesma interface que a página usa no ESP.
+   Roda no navegador e no Node (module.exports) para testes.
+   ===================================================================== */
+(function (raiz) {
+'use strict';
+
+// ------------------------------------------------------------------ parâmetros (iguais ao firmware)
+const PARAMS = [
+ ['fzSet','Freezer: temperatura alvo','°C',-18,-26,-12,0.5],
+ ['fzHist','Freezer: histerese (±)','°C',1.5,0.5,4,0.1],
+ ['rfSet','Refrigerador: temperatura alvo','°C',4,1,10,0.5],
+ ['rfHist','Refrigerador: histerese (±)','°C',1.5,0.5,4,0.1],
+ ['minOff','Compressor: mínimo desligado','min',5,3,15,1],
+ ['minOn','Compressor: mínimo ligado','min',3,1,15,1],
+ ['dgHoras','Degelo a cada (horas de compressor)','h',8,4,16,0.5],
+ ['dgMaxH','Degelo no máximo a cada','h',24,8,48,1],
+ ['dgFim','Degelo termina com evaporador a','°C',10,3,20,0.5],
+ ['dgExtra','Degelo: tempo extra após a temperatura','min',3,0,15,1],
+ ['dgMax','Degelo: duração máxima','min',40,15,60,1],
+ ['dgSeg','Degelo: segurança (evaporador)','°C',25,15,35,1],
+ ['dgSemSen','Degelo sem NTC do evaporador','min',25,10,45,1],
+ ['dgDelta','Degelo por freezer−evaporador (0=desl.)','°C',0,0,30,0.5],
+ ['gotej','Gotejamento','min',10,2,20,1],
+ ['fanEvap','Ventilador volta com evaporador abaixo de','°C',-5,-15,0,0.5],
+ ['fanMax','Ventilador volta no máximo após','min',5,1,15,1],
+ ['dmpPul','Damper: duração do pulso','s',3,1,10,0.5],
+ ['dmpEsp','Damper: espera entre movimentos','s',40,10,120,1],
+ ['dmpAuto','Damper: correção automática (1=sim)','',1,0,1,1],
+ ['portaFan','Ventilador parado c/ porta aberta','min',2,0,5,0.5],
+ ['portaAl','Alerta de porta aberta após','min',2,1,10,1],
+ ['r25','NTC: resistência a 25 °C','Ω',2700,1000,50000,10],
+ ['beta','NTC: Beta','',3950,2500,5000,1],
+ ['rSerie','Resistor do divisor (ao GND)','Ω',5100,1000,47000,10],
+ ['vcc','Tensão real do 3V3','mV',3300,3000,3600,1],
+ ['offFz','Correção NTC freezer','°C',0,-5,5,0.1],
+ ['offRf','Correção NTC refrigerador','°C',0,-5,5,0.1],
+ ['offEv','Correção NTC evaporador','°C',0,-5,5,0.1],
+ ['filtro','Filtro dos NTCs (0,05 lento … 1 sem filtro)','',0.2,0.05,1,0.05],
+ ['portaInv','Porta aberta = contato fechado (1) / aberto (0)','',1,0,1,1],
+ ['geloInv','Gelo pronto = contato fechado (1) / aberto (0)','',1,0,1,1],
+ ['releHigh','Relés acionam com HIGH (1) / LOW (0)','',1,0,1,1],
+ ['espLig','Compressor: espera ao energizar','min',5,0,15,0.5],
+ ['portaOn','Ler sensor de porta (1=sim, 0=desligado)','',1,0,1,1],
+].map(([k,l,u,d,min,max,st]) => ({k,l,u,d,min,max,st,v:d}));
+const C = {}; PARAMS.forEach(p => C[p.k] = p.d);
+
+const EMERG_CICLO_S = 1200, RF_FALHA_JANELA_S = 1800, RF_FALHA_ABERTO_S = 600;
+const DELTA_TEMPO_S = 1200, DELTA_MIN_ENTRE_S = 4 * 3600;
+const DMP_VIGIA_MS = 30 * 60000, DMP_VIGIA_QUEDA = 0.3, DMP_CORR_MIN_MS = 2 * 3600000;
+const DEBOUNCE_MS = 50, LOG_N = 25, HIST_N = 288, HIST_PASSO_S = 300;
+const NOME_ESTADO = ['Resfriando','Degelo','Gotejamento','Aguardando ventilador'];
+const RESFRIANDO = 0, DEGELO = 1, GOTEJAMENTO = 2, AGUARDA_FAN = 3;
+
+// ------------------------------------------------------------------ relógio simulado
+let ms = 0;                       // "millis()" simulado
+const t0 = Date.now();
+const millis = () => ms;
+const dataSim = () => new Date(t0 + ms);
+const dd = n => String(n).padStart(2, '0');
+const fmtData = (d, seg) => `${dd(d.getDate())}/${dd(d.getMonth()+1)} ${dd(d.getHours())}:${dd(d.getMinutes())}` + (seg ? ':' + dd(d.getSeconds()) : '');
+
+// ------------------------------------------------------------------ FÍSICA
+const PHY = {
+ amb: 25,           // °C ambiente
+ umid: 1,           // multiplicador da formação de gelo
+ // ventilação, capacidades e trocas (W/K, J/K)
+ C_ev: 2500, C_fz: 25000, C_rf: 35000, C_dr: 300,
+};
+function novaFisica(quente) {
+ const t = quente ? PHY.amb : null;
+ return {
+  fz: t ?? -18, rf: t ?? 4, evT: t ?? -20, evB: t ?? -20, dr: t ?? -12,
+  geloT: 0, geloB: 0, geloDr: 0, agua: 0, tanque: 120, umidAr: 0,
+  dmpReal: false,               // posição física do damper
+  dmpMotor: 0,                  // s restantes do motor girando até a próxima parada
+  portaFz: false, portaRf: false, geloPronto: false,
+  falha: { fz:'ok', rf:'ok', ev:'ok' },
+ };
+}
+let F = novaFisica(false);
+
+// Aplica calor Q (W) por dt num bloco com gelo; devolve [T, gelo, derretido].
+function blocoComGelo(T, gelo, Cbase, Q, dt) {
+ let derr = 0;
+ const Ceff = Cbase + gelo * 2.1;
+ let Tn = T + Q * dt / Ceff;
+ if (gelo > 0 && Tn > 0) {
+  const sobra = Tn * Ceff;      // J acima de 0 °C
+  const m = Math.min(gelo, sobra / 334);
+  gelo -= m; derr = m;
+  Tn = (sobra - m * 334) / (Cbase + gelo * 2.1);
+ }
+ return [Tn, gelo, derr];
+}
+
+function fisica(dt, saidas) {
+ const f = F, A = PHY.amb;
+ // damper: cada pulso tira o motor da parada; o came leva ~8 s até a próxima.
+ if (f.dmpMotor > 0) { f.dmpMotor -= dt; if (f.dmpMotor <= 0) f.dmpMotor = 0; }
+ const fluxo = Math.max(0.05, Math.min(1, 1 - f.geloB / 900 - f.geloT / 2500));
+ const fan = saidas.fan, evM = (f.evT + f.evB) / 2;
+
+ // compressor: capacidade cai com a temperatura do evaporador
+ const qc = T => saidas.comp ? -85 * Math.max(0, Math.min(1.3, (T + 38) / 25)) : 0;
+ const heat = saidas.res ? 270 : 0;
+
+ const uaAr = fan ? 10 * fluxo : 0.6;
+ const uaDmp = f.dmpReal ? (fan ? 6 * fluxo : 0.4) : 0.12;
+ const qT = qc(f.evT) + heat * 0.41 + uaAr * (f.fz - f.evT) + uaDmp / 2 * (f.rf - f.evT) + 1.2 * (f.evB - f.evT);
+ const qB = qc(f.evB) + heat * 0.33 + uaAr * (f.fz - f.evB) + uaDmp / 2 * (f.rf - f.evB) + 1.2 * (f.evT - f.evB) + 2.0 * (f.dr - f.evB);
+ const qFz = heat * 0.08 + (0.9 + (f.portaFz ? 10 : 0)) * (A - f.fz) + uaAr * (f.evT - f.fz) + uaAr * (f.evB - f.fz) + 0.15 * (f.rf - f.fz) + 0.4 * (f.dr - f.fz);
+ const qRf = (1.1 + (f.portaRf ? 12 : 0)) * (A - f.rf) + uaDmp / 2 * (f.evT - f.rf) + uaDmp / 2 * (f.evB - f.rf) + 0.15 * (f.fz - f.rf);
+ const qDr = heat * 0.06 + 2.0 * (f.evB - f.dr) + 0.4 * (f.fz - f.dr) + 0.3 * (A - f.dr);
+
+ let d1, d2, d3;
+ [f.evT, f.geloT, d1] = blocoComGelo(f.evT, f.geloT, PHY.C_ev, qT, dt);
+ [f.evB, f.geloB, d2] = blocoComGelo(f.evB, f.geloB, PHY.C_ev, qB, dt);
+ [f.dr, f.geloDr, d3] = blocoComGelo(f.dr, f.geloDr, PHY.C_dr, qDr, dt);
+ f.fz += qFz * dt / PHY.C_fz;
+ f.rf += qRf * dt / PHY.C_rf;
+ f.agua += d1 + d2 + d3;
+
+ // umidade → gelo no evaporador (mais embaixo, onde o ar entra)
+ f.umidAr += dt / 3600 * PHY.umid * (25 + (f.portaFz ? 150 : 0) + (f.portaRf ? 90 : 0));
+ if (evM < -1) {
+  const dep = f.umidAr * dt / (fan ? 300 : 3000);
+  f.umidAr -= dep; f.geloB += dep * 0.65; f.geloT += dep * 0.35;
+ }
+
+ // água do degelo: escoa pelo dreno se ele estiver acima de 0 °C e livre;
+ // senão congela no dreno; com o dreno entupido volta a congelar na base.
+ if (f.agua > 0) {
+  const entupido = f.geloDr > 30;
+  if (!entupido && f.dr > 0.3) {
+   const sai = Math.min(f.agua, f.agua * dt / 180 + 0.02 * dt); f.agua -= sai; f.tanque += sai;
+  } else if (f.dr <= 0 || entupido) {
+   const cong = Math.min(f.agua, f.agua * dt / 120 + 0.02 * dt);
+   f.agua -= cong;
+   if (entupido) { f.geloB += cong; f.evB += cong * 334 / (PHY.C_ev + f.geloB * 2.1) * 0.3; }
+   else { f.geloDr += cong; f.dr += cong * 334 / (PHY.C_dr + f.geloDr * 2.1); }
+  }
+ }
+ // tanque sobre o compressor evapora a água
+ f.tanque = Math.min(800, f.tanque); f.tanque = Math.max(0, f.tanque - dt / 3600 * (saidas.comp ? 30 : 8));
+ return fluxo;
+}
+
+// ADC simulado: temperatura real → mV no pino (NTC de 2,7 k, Beta 3950, 5k1)
+function adcMv(T, falha) {
+ const ruido = (Math.random() - 0.5) * 6;
+ if (falha === 'aberto') return Math.max(0, 4 + ruido);
+ if (falha === 'curto') return 2950;     // ADC do C3 satura perto de 2,9–3,0 V
+ const r = 2700 * Math.exp(3950 * (1 / (T + 273.15) - 1 / 298.15));
+ return Math.min(2950, 3300 * 5100 / (r + 5100) + ruido);
+}
+
+// =====================================================================
+//  CONTROLE — porte do firmware
+// =====================================================================
+const logBuf = [];
+function logEvt(msg) {
+ logBuf.push({ t: fmtData(dataSim(), true), m: msg });
+ if (logBuf.length > LOG_N) logBuf.shift();
+}
+const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
+
+function novoSensor(nome, chave, offKey) { return { nome, chave, offKey, t: NaN, mv: 0, ok: false, validou: false, ruins: 0, bons: 0, falha: 'iniciando' } }
+const sFz = novoSensor('freezer', 'fz', 'offFz'), sRf = novoSensor('refrigerador', 'rf', 'offRf'), sEv = novoSensor('evaporador', 'ev', 'offEv');
+
+function ntcParaC(mv) {
+ const r = C.rSerie * (C.vcc - mv) / mv;
+ return 1 / (1 / 298.15 + Math.log(r / C.r25) / C.beta) - 273.15;
+}
+function lerSensor(s, Treal) {
+ let soma = 0; for (let i = 0; i < 8; i++) soma += adcMv(Treal, F.falha[s.chave]);
+ s.mv = soma / 8;
+ let ruim = false, motivo = '', t = NaN;
+ if (s.mv < 40) { ruim = true; motivo = 'aberto' }
+ else if (s.mv >= 2900) { ruim = true; motivo = 'em curto' }
+ else {
+  t = ntcParaC(s.mv) + C[s.offKey];
+  if (t < -45) { ruim = true; motivo = 'aberto' } else if (t > 60) { ruim = true; motivo = 'em curto' }
+ }
+ if (ruim) {
+  s.bons = 0; if (s.ruins < 255) s.ruins++;
+  if (s.ruins >= 5) {
+   if (s.ok || !s.validou) logEvt(`FALHA: NTC do ${s.nome} ${motivo} (${s.mv.toFixed(0)} mV)`);
+   s.ok = false; s.validou = true; s.falha = motivo;
+  }
+ } else {
+  s.ruins = 0;
+  if (isNaN(s.t)) s.t = t; else s.t += C.filtro * (t - s.t);
+  if (!s.ok && ++s.bons >= 5) {
+   if (s.validou) logEvt(`NTC do ${s.nome} normalizado (${f1(s.t)} °C)`);
+   s.ok = true; s.validou = true; s.falha = '';
+  }
+ }
+}
+
+function novaEntrada() { return { estavel: false, ultimo: false, mudou: 0 } }
+const eGelo = novaEntrada(), ePorta = novaEntrada();
+function lerEntrada(e, fechado, agora) {
+ if (fechado !== e.ultimo) { e.ultimo = fechado; e.mudou = agora }
+ else if (fechado !== e.estavel && agora - e.mudou >= DEBOUNCE_MS) e.estavel = fechado;
+}
+
+// estado
+let estado = RESFRIANDO, estadoDesde = 0;
+let comp = false, fan = false, res = false, luz = false;
+let compMudou = 0, compLigouEm = 0, fzPede = false, rfPede = false, emergencia = false;
+let compSegTotal = 0, compSegDesdeDg = 0, segDesdeDg = 0, segUp = 0, deltaSeg = 0;
+let dgPendente = false, dgPendMotivo = '', dgFase = 0, dgAtingiuEm = 0, dgTmax = -99, dgMotivoIni = '';
+let ultDur = 0, ultAte = 0, ultTmax = NaN, ultMotivo = '—', ultInicio = '—';
+let dmpAberto = false, dmpAlvo = false, dmpPulsando = false, dmpPulsoIni = 0, dmpUltMov = 0, dmpTeste = false;
+let dmpVigia = false, dmpVigiaIni = 0, dmpUltCorr = 0, dmpJaCorrigiu = false, dmpVigiaT = 0;
+let porta = false, gelo = false, portaDesde = 0, alertaPorta = false;   // porta = qualquer uma das duas
+const hist = []; let histFlags = 0;
+const degelos = [];   // só no simulador: resultado de cada degelo e o gelo que sobrou
+
+function aplicarSaidas() {
+ if (res) { comp = false; fan = false }
+}
+const compTempoNoEstado = agora => agora - compMudou;
+let bootEsperaAte = 0;
+const esperandoBoot = agora => bootEsperaAte - agora > 0;
+function pedirCompressor(quer, agora) {
+ if (quer === comp) return comp;
+ const dt = compTempoNoEstado(agora);
+ if (quer && dt < C.minOff * 60000) return comp;
+ if (quer && esperandoBoot(agora)) return comp;
+ if (!quer && dt < C.minOn * 60000) return comp;
+ comp = quer; compMudou = agora; if (comp) compLigouEm = agora;
+ return comp;
+}
+function irPara(e, agora) { logEvt(`Estado: ${NOME_ESTADO[estado]} → ${NOME_ESTADO[e]}`); estado = e; estadoDesde = agora }
+const agoraTexto = () => fmtData(dataSim(), false);
+
+function pedirDegelo(motivo) {
+ if (estado !== RESFRIANDO || dgPendente) return;
+ dgPendente = true; dgPendMotivo = motivo; logEvt(`Degelo solicitado (${motivo})`);
+}
+function iniciarDegelo(agora) {
+ dgPendente = false; dgMotivoIni = dgPendMotivo; dgFase = 0;
+ dgTmax = sEv.ok ? sEv.t : -99; dgAtingiuEm = 0;
+ comp = false; compMudou = agora; fan = false; res = true;
+ ultInicio = agoraTexto();
+ degelos.push({ ini: ultInicio, geloAntes: F.geloT + F.geloB, geloBAntes: F.geloB });
+ irPara(DEGELO, agora);
+ logEvt(`Degelo iniciado: ${dgMotivoIni}, evaporador ${sEv.ok ? f1(sEv.t) : 'sem sensor'}`);
+}
+function terminarDegelo(motivo, agora) {
+ res = false;
+ ultDur = Math.floor((agora - estadoDesde) / 1000);
+ ultAte = dgAtingiuEm ? Math.floor((dgAtingiuEm - estadoDesde) / 1000) : 0;
+ ultTmax = dgTmax > -99 ? dgTmax : NaN;
+ ultMotivo = motivo;
+ compSegDesdeDg = 0; segDesdeDg = 0; deltaSeg = 0;
+ const d = degelos[degelos.length - 1];
+ if (d) Object.assign(d, { dur: ultDur, mot: motivo, sobraB: F.geloB, sobraT: F.geloT });
+ logEvt(`Degelo terminado por ${motivo} em ${Math.floor(ultDur / 60)} min ${dd(ultDur % 60)} s`);
+ irPara(GOTEJAMENTO, agora);
+}
+function pararDegelo(agora) {
+ if (estado === DEGELO) terminarDegelo('manual', agora);
+ else if (dgPendente) { dgPendente = false; logEvt('Degelo pendente cancelado') }
+}
+
+function controle(agora) {
+ segUp++; segDesdeDg++;
+ if (comp) { compSegTotal++; compSegDesdeDg++ }
+
+ if (sFz.ok) { if (sFz.t > C.fzSet + C.fzHist) fzPede = true; else if (sFz.t < C.fzSet - C.fzHist) fzPede = false }
+ if (sRf.ok) { if (sRf.t > C.rfSet + C.rfHist) rfPede = true; else if (sRf.t < C.rfSet - C.rfHist) rfPede = false }
+ const cicloEmerg = Math.floor(segUp / EMERG_CICLO_S) % 2 === 0;
+ const cicloRf = (segUp % RF_FALHA_JANELA_S) < RF_FALHA_ABERTO_S;
+ const fzPedeEf = sFz.ok ? fzPede : cicloEmerg;
+ const rfPedeEf = sRf.ok ? rfPede : cicloRf;
+ const novaEmerg = !sFz.ok && !sRf.ok && sFz.validou && sRf.validou;
+ if (novaEmerg !== emergencia) {
+  emergencia = novaEmerg;
+  logEvt(emergencia ? 'EMERGÊNCIA: sem NTC do freezer e do refrigerador — ciclo 20/20 min' : 'Saindo do modo de emergência');
+ }
+ const querComp = emergencia ? cicloEmerg : (fzPedeEf || rfPedeEf);
+ const pausaFan = porta && (agora - portaDesde) < C.portaFan * 60000;
+ const noEstado = agora - estadoDesde;
+
+ switch (estado) {
+  case RESFRIANDO:
+   res = false;
+   pedirCompressor(querComp, agora);
+   fan = comp && !pausaFan;
+   dmpAlvo = rfPedeEf;
+   if (compSegDesdeDg >= C.dgHoras * 3600) pedirDegelo('horas de compressor');
+   else if (segDesdeDg >= C.dgMaxH * 3600) pedirDegelo('limite de tempo');
+   if (C.dgDelta > 0 && sFz.ok && sEv.ok && comp && fan && (sFz.t - sEv.t) > C.dgDelta) deltaSeg++; else deltaSeg = 0;
+   if (deltaSeg >= DELTA_TEMPO_S && segDesdeDg >= DELTA_MIN_ENTRE_S) { deltaSeg = 0; pedirDegelo('freezer−evaporador alta') }
+   if (dgPendente && (!comp || compTempoNoEstado(agora) >= C.minOn * 60000)) iniciarDegelo(agora);
+   break;
+  case DEGELO:
+   comp = false; fan = false; res = true; dmpAlvo = false;
+   if (sEv.ok && sEv.t > dgTmax) dgTmax = sEv.t;
+   if (sEv.ok && sEv.t >= C.dgSeg) { terminarDegelo('SEGURANÇA', agora); break }
+   if (noEstado >= C.dgMax * 60000) { terminarDegelo('TEMPO MÁXIMO', agora); break }
+   if (sEv.ok) {
+    if (dgFase === 0 && sEv.t >= C.dgFim) {
+     dgFase = 1; dgAtingiuEm = agora;
+     logEvt(`Degelo: evaporador a ${f1(sEv.t)} °C em ${Math.floor(noEstado / 60000)} min, +${C.dgExtra} min extras`);
+    }
+    if (dgFase === 1 && agora - dgAtingiuEm >= C.dgExtra * 60000) { terminarDegelo('temperatura', agora); break }
+   } else if (noEstado >= C.dgSemSen * 60000) { terminarDegelo('tempo (sem NTC do evaporador)', agora); break }
+   break;
+  case GOTEJAMENTO:
+   comp = false; fan = false; res = false; dmpAlvo = false;
+   if (noEstado >= C.gotej * 60000) irPara(AGUARDA_FAN, agora);
+   break;
+  case AGUARDA_FAN:
+   res = false;
+   pedirCompressor(true, agora);
+   fan = false; dmpAlvo = rfPedeEf;
+   if (comp) {
+    const frio = sEv.ok && sEv.t < C.fanEvap, tempo = agora - compLigouEm >= C.fanMax * 60000;
+    if (frio || tempo) { logEvt(`Ventilador liberado (${frio ? 'evaporador frio' : 'tempo'})`); irPara(RESFRIANDO, agora); fan = !pausaFan }
+   }
+   break;
+ }
+ if (res && sEv.ok && sEv.t >= C.dgSeg + 5) res = false;
+
+ const cond = C.dmpAuto > 0.5 && estado === RESFRIANDO && sRf.ok && dmpAberto && dmpAlvo && !dmpPulsando && fan && !porta &&
+  (agora - dmpUltMov) > C.dmpEsp * 1000;
+ if (!cond) dmpVigia = false;
+ else if (!dmpVigia) { dmpVigia = true; dmpVigiaIni = agora; dmpVigiaT = sRf.t }
+ else if (agora - dmpVigiaIni >= DMP_VIGIA_MS) {
+  const queda = dmpVigiaT - sRf.t;
+  if (queda < DMP_VIGIA_QUEDA && (!dmpJaCorrigiu || agora - dmpUltCorr >= DMP_CORR_MIN_MS)) {
+   dmpAberto = false; dmpUltCorr = agora; dmpJaCorrigiu = true;
+   logEvt(`Damper: refrigerador caiu só ${f2(queda)} °C em 30 min — posição corrigida`);
+  }
+  dmpVigia = false;
+ }
+ aplicarSaidas();
+
+ histFlags |= (comp ? 1 : 0) | (fan ? 2 : 0) | (res ? 4 : 0) | (dmpAberto ? 8 : 0) | (porta ? 16 : 0);
+ if (segUp % HIST_PASSO_S === 0) {
+  const q = s => s.ok ? Math.round(s.t * 10) / 10 : null;
+  hist.push({ fz: q(sFz), rf: q(sRf), ev: q(sEv), f: histFlags }); histFlags = 0;
+  if (hist.length > HIST_N) hist.shift();
+ }
+}
+
+function damperTick(agora) {
+ if (dmpPulsando && agora - dmpPulsoIni >= C.dmpPul * 1000) { dmpPulsando = false; aplicarSaidas() }
+ if (dmpPulsando) return;
+ if (agora - dmpUltMov < C.dmpEsp * 1000) return;
+ if (!(dmpTeste || dmpAberto !== dmpAlvo)) return;
+ dmpTeste = false;
+ dmpAberto = !dmpAberto;
+ dmpPulsando = true; dmpPulsoIni = agora; dmpUltMov = agora;
+ F.dmpReal = !F.dmpReal; F.dmpMotor = 8;   // (simulação) o came leva o motor à próxima parada
+ logEvt(`Damper: pulso → ${dmpAberto ? 'aberto' : 'fechado'}`);
+ aplicarSaidas();
+}
+
+function portasTick(agora) {
+ // Um interruptor para as duas portas, em série com a lâmpada de 127 V do
+ // refrigerador; o optoacoplador em paralelo com a lâmpada põe o GPIO20 em LOW
+ // (contato "fechado") com qualquer porta aberta. portaInv = 1: LOW = aberta.
+ const inv = C.portaInv > 0.5;
+ const lampada = F.portaFz || F.portaRf;          // a lâmpada acende pelo interruptor
+ lerEntrada(ePorta, lampada === inv, agora);
+ lerEntrada(eGelo, F.geloPronto === (C.geloInv > 0.5), agora);
+ const p = C.portaOn > 0.5 && ePorta.estavel === inv, g = eGelo.estavel === (C.geloInv > 0.5);
+ if (p !== porta) {
+  porta = p;
+  if (p) { portaDesde = agora; alertaPorta = false }
+  else if (alertaPorta) logEvt(`Porta fechada após ${Math.floor((agora - portaDesde) / 60000)} min`);
+ }
+ if (porta && !alertaPorta && agora - portaDesde >= C.portaAl * 60000) { alertaPorta = true; logEvt(`ALERTA: porta aberta há ${C.portaAl} min`) }
+ if (g !== gelo) { gelo = g; if (g) logEvt('Gelo pronto') }
+ luz = lampada;   // só para a animação: a lâmpada não passa pelo controlador
+}
+
+// ------------------------------------------------------------------ boot
+function boot() {
+ ms = 0; estado = RESFRIANDO; estadoDesde = 0; compMudou = -C.minOff * 60000; bootEsperaAte = C.espLig * 60000;
+ dmpUltMov = 0 - C.dmpEsp * 1000 + 5000;
+ logEvt(`Controlador iniciado; damper memorizado ${dmpAberto ? 'aberto' : 'fechado'}`);
+ for (let i = 0; i < 6; i++) { lerSensor(sFz, F.fz); lerSensor(sRf, F.rf); lerSensor(sEv, (F.evT)) }
+ logEvt('Simulação: Wi-Fi não usado');
+}
+boot();
+
+// ------------------------------------------------------------------ passo da simulação
+const PASSO_MS = 500;
+let fluxoAtual = 1;
+function passo() {
+ ms += PASSO_MS;
+ const agora = ms;
+ portasTick(agora);
+ damperTick(agora);
+ lerSensor(sFz, F.fz); lerSensor(sRf, F.rf); lerSensor(sEv, F.evT);  // NTC preso na parte de cima
+ if (agora % 1000 === 0) controle(agora);
+ fluxoAtual = fisica(PASSO_MS / 1000, { comp, fan, res });
+}
+function avancar(segundos) { const n = Math.round(segundos * 1000 / PASSO_MS); for (let i = 0; i < n; i++) passo() }
+
+// ------------------------------------------------------------------ API igual à do ESP
+function estadoJson() {
+ const agora = ms;
+ let espera = 0; if (!comp) espera = Math.round(Math.max(C.minOff * 60 - (agora - compMudou) / 1000, esperandoBoot(agora) ? (bootEsperaAte - agora) / 1000 : 0));
+ const faltaComp = C.dgHoras * 3600 - compSegDesdeDg, faltaTempo = C.dgMaxH * 3600 - segDesdeDg;
+ let duty = segDesdeDg > 1800 ? compSegDesdeDg / segDesdeDg : 0.5; if (duty < 0.05) duty = 0.05;
+ const estComp = faltaComp / duty, porComp = estComp < faltaTempo, prox = porComp ? estComp : faltaTempo;
+ const v = s => s.ok ? s.t : null;
+ return {
+  fz: v(sFz), rf: v(sRf), ev: v(sEv), fzErr: sFz.ok ? '' : sFz.falha, rfErr: sRf.ok ? '' : sRf.falha, evErr: sEv.ok ? '' : sEv.falha,
+  mv: [sFz.mv, sRf.mv, sEv.mv], fzPede, rfPede, estado: NOME_ESTADO[estado], estadoSeg: Math.floor((agora - estadoDesde) / 1000),
+  emerg: emergencia, dgPend: dgPendente, compEspera: Math.max(0, espera), comp, fan, res, dmp: dmpAberto, dmpMov: dmpPulsando,
+  luz, gelo, porta, portaSeg: porta ? (agora - portaDesde) / 1000 : 0,
+  alertaPorta: alertaPorta && porta, delta: sFz.ok && sEv.ok ? sFz.t - sEv.t : null,
+  compSegTot: compSegTotal, compSegDg: compSegDesdeDg, segDg: segDesdeDg, dgHoras: C.dgHoras, dgMaxH: C.dgMaxH,
+  fzSet: C.fzSet, rfSet: C.rfSet, dgFim: C.dgFim, dgMax: C.dgMax, gotej: C.gotej, ver: 'simulação',
+  proxSeg: Math.max(0, prox), proxMot: porComp ? 'por compressor' : 'limite de tempo',
+  ultDur, ultAte, ultTmax: isNaN(ultTmax) ? null : ultTmax, ultMot: ultMotivo, ultIni: ultInicio,
+  hora: agoraTexto(), up: agora / 1000, ip: '—', rssi: 0, log: logBuf.slice(),
+  sim: { geloTopo: F.geloT, geloBase: F.geloB, geloDreno: F.geloDr, agua: F.agua, tanque: F.tanque, fluxo: fluxoAtual,
+         dmpReal: F.dmpReal, portaFz: F.portaFz, portaRf: F.portaRf, fzReal: F.fz, rfReal: F.rf, evT: F.evT, evB: F.evB, dreno: F.dr },
+ };
+}
+function cmd(c) {
+ const agora = ms;
+ if (c === 'degelo') { if (estado === RESFRIANDO) { pedirDegelo('manual'); return 'Degelo solicitado' } return 'Já em degelo/gotejamento' }
+ if (c === 'parar') { pararDegelo(agora); return 'ok' }
+ if (c === 'testarDamper') { dmpTeste = true; logEvt('Teste do damper solicitado'); return 'ok' }
+ if (c === 'corrigirDamper') { dmpAberto = !dmpAberto; logEvt(`Posição do damper corrigida manualmente: agora ${dmpAberto ? 'aberto' : 'fechado'}`); return 'ok' }
+ if (c === 'reiniciar') { reiniciarControlador(); return 'Reiniciado (simulação)' }
+ return 'comando desconhecido';
+}
+function reiniciarControlador() {
+ // como no ESP: estado volta a Resfriando, mínimo desligado conta de novo; memória (Preferences) mantida
+ comp = fan = res = false; dmpPulsando = false; dgPendente = false; emergencia = false; segUp = 0; deltaSeg = 0;
+ [sFz, sRf, sEv].forEach(s => Object.assign(s, { t: NaN, ok: false, validou: false, ruins: 0, bons: 0, falha: 'iniciando' }));
+ const base = ms; estado = RESFRIANDO; estadoDesde = base; compMudou = base - C.minOff * 60000; bootEsperaAte = base + C.espLig * 60000; dmpUltMov = base - C.dmpEsp * 1000 + 5000;
+ logEvt(`Controlador iniciado; damper memorizado ${dmpAberto ? 'aberto' : 'fechado'}`);
+}
+function configJson() { return { p: PARAMS.map(p => ({ k: p.k, l: p.l, u: p.u, v: C[p.k], min: p.min, max: p.max, st: p.st })), ssid: '', wuser: 'admin', wmodo: 1 } }
+function salvarCfg(b) {
+ let mudou = 0, fora = 0;
+ for (const p of PARAMS) {
+  if (!b.has(p.k)) continue;
+  let v = parseFloat(String(b.get(p.k)).replace(',', '.')); if (isNaN(v)) continue;
+  if (v < p.min) { v = p.min; fora++ } if (v > p.max) { v = p.max; fora++ }
+  if (Math.abs(v - C[p.k]) > 1e-4) { logEvt(`Config: ${p.k} ${f2(C[p.k])} → ${f2(v)}`); C[p.k] = v; mudou++ }
+ }
+ return `${mudou} alteração(ões) salva(s)` + (fora ? `, ${fora} valor(es) fora do limite (ajustado/ignorado)` : '');
+}
+function histJson() {
+ return { passo: HIST_PASSO_S, max: HIST_N, fz: hist.map(h => h.fz), rf: hist.map(h => h.rf), ev: hist.map(h => h.ev), f: hist.map(h => h.f) };
+}
+
+const SIM = {
+ PHY, C, PARAMS, degelos, avancar, passo,
+ get F() { return F },
+ get ms() { return ms },
+ estado: estadoJson,
+ aplicarPreset(nome) {
+  const P = nome === 'original' ? { dgFim: 7, dgExtra: 0, gotej: 2 } : { dgFim: 10, dgExtra: 3, gotej: 10 };
+  for (const k in P) { if (C[k] !== P[k]) logEvt(`Config: ${k} ${f2(C[k])} → ${f2(P[k])}`); C[k] = P[k] }
+ },
+ comecarQuente() { const f = novaFisica(true); f.falha = F.falha; F = f; dmpAberto = false; logEvt('Simulação: geladeira recém-ligada, tudo a ' + PHY.amb + ' °C') },
+ api: {
+  estado: async () => estadoJson(),
+  hist: async () => histJson(),
+  cmd: async c => cmd(c),
+  config: async () => configJson(),
+  salvar: async b => salvarCfg(b),
+ },
+};
+if (typeof module !== 'undefined') module.exports = SIM; else raiz.SIM = SIM;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+// Painel do simulador: laço de tempo e botões da física.
+(function () {
+ const $ = id => document.getElementById(id);
+ let vel = 60, rodando = true, ultimo = performance.now(), acum = 0;
+
+ function laco(t) {
+  const dt = Math.min(0.25, (t - ultimo) / 1000); ultimo = t;
+  if (rodando) {
+   acum += dt * vel;
+   const s = Math.floor(acum * 2) / 2;          // passos de 0,5 s
+   if (s > 0) { SIM.avancar(s); acum -= s }
+  }
+  requestAnimationFrame(laco);
+ }
+ const q = new URLSearchParams(location.search);
+ if (q.get('avancar')) SIM.avancar(+q.get('avancar') * 3600);
+ requestAnimationFrame(laco);
+
+ $('sPlay').onclick = () => { rodando = !rodando; $('sPlay').textContent = rodando ? '⏸ Pausar' : '▶ Continuar'; $('sPlay').classList.toggle('on', !rodando) };
+ $('sVel').onclick = e => { const b = e.target.closest('button'); if (!b) return; vel = +b.dataset.v;
+  [...$('sVel').children].forEach(x => x.classList.toggle('on', x === b)) };
+ document.querySelectorAll('[data-pula]').forEach(b => b.onclick = () => { SIM.avancar(+b.dataset.pula) });
+
+ const alterna = (id, campo) => $(id).onclick = () => { SIM.F[campo] = !SIM.F[campo]; $(id).classList.toggle('on', SIM.F[campo]) };
+ alterna('sPRf', 'portaRf'); alterna('sPFz', 'portaFz'); alterna('sGelo', 'geloPronto');
+ $('sDmp').onclick = () => { SIM.F.dmpReal = !SIM.F.dmpReal };
+ document.querySelectorAll('[data-ntc]').forEach(s => s.onchange = () => { SIM.F.falha[s.dataset.ntc] = s.value; s.style.color = s.value == 'ok' ? '' : '#ff5d73' });
+ $('sAmb').oninput = e => { SIM.PHY.amb = +e.target.value; $('sAmbV').textContent = e.target.value + ' °C' };
+ $('sUmid').oninput = e => { SIM.PHY.umid = +e.target.value; $('sUmidV').textContent = (+e.target.value).toFixed(1).replace('.', ',') + '×' };
+ $('sNovo').onclick = () => SIM.aplicarPreset('novo');
+ $('sOrig').onclick = () => SIM.aplicarPreset('original');
+ $('sQuente').onclick = () => SIM.comecarQuente();
+
+ const g = v => v.toFixed(0) + ' g';
+ const bar = (id, v, max) => $(id).style.width = Math.min(100, v / max * 100) + '%';
+ setInterval(() => {
+  const e = SIM.estado(), s = e.sim, f = SIM.F;
+  $('sRelogio').textContent = 'Tempo simulado: ' + (SIM.ms / 3600000).toFixed(2) + ' h';
+  $('sGT').textContent = g(s.geloTopo); bar('sGTb', s.geloTopo, 400);
+  $('sGB').textContent = g(s.geloBase); bar('sGBb', s.geloBase, 400);
+  $('sGD').textContent = g(s.geloDreno) + (s.geloDreno > 30 ? ' — ENTUPIDO' : ''); bar('sGDb', s.geloDreno, 30);
+  $('sFl').textContent = (s.fluxo * 100).toFixed(0) + '%'; bar('sFlb', s.fluxo, 1);
+  $('sAg').textContent = g(s.agua);
+  $('sTq').textContent = g(s.tanque);
+  $('sEv').textContent = s.evT.toFixed(1) + ' / ' + s.evB.toFixed(1) + ' °C';
+  $('sDr').textContent = s.dreno.toFixed(1) + ' °C';
+  const alinhado = s.dmpReal === e.dmp;
+  $('sDm').innerHTML = (s.dmpReal ? 'aberto' : 'fechado') + ' / ' + (e.dmp ? 'aberto' : 'fechado') + (alinhado ? '' : ' <span class="ruim">≠</span>');
+  ['sPRf', 'sPFz', 'sGelo'].forEach((id, i) => $(id).classList.toggle('on', !!f[['portaRf', 'portaFz', 'geloPronto'][i]]));
+  const dg = SIM.degelos.slice(-8).reverse();
+  if (dg.length) $('sDg').innerHTML = dg.map(d => `<tr><td>${d.ini}</td><td>${d.dur ? Math.floor(d.dur / 60) + ' min ' + String(d.dur % 60).padStart(2, '0') + ' s' : 'em andamento'}</td>` +
+   `<td class="${d.mot && d.mot !== 'temperatura' && d.mot !== 'manual' ? 'ruim' : ''}">${d.mot || '—'}</td><td>${g(d.geloAntes)}</td>` +
+   `<td class="${d.sobraB == null ? '' : d.sobraB > 20 ? 'ruim' : 'bom'}">${d.sobraB == null ? '—' : g(d.sobraB)}</td></tr>`).join('');
+ }, 300);
+})();
+
+</script>
+<script>
+/* ===== acesso à API: no ESP usa fetch; no simulador, window.SIM.api ===== */
+const API = window.SIM ? SIM.api : {
+ estado: () => fetch('/api/estado').then(r => { if (!r.ok) throw 0; return r.json() }),
+ hist:   () => fetch('/api/hist').then(r => r.json()),
+ cmd:    c  => fetch('/api/cmd?c=' + c, {method:'POST'}).then(r => r.text()),
+ config: () => fetch('/api/config').then(r => r.json()),
+ salvar: b  => fetch('/api/config', {method:'POST', body:b}).then(r => r.text()),
+};
+const $ = id => document.getElementById(id);
+const dlg = $('dlg');
+const hm = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s/3600), m = Math.floor(s%3600/60);
+  return h ? h + ' h ' + String(m).padStart(2,'0') + ' min' : m ? m + ' min ' + String(s%60).padStart(2,'0') + ' s' : s + ' s' };
+const t1 = v => v == null ? '--' : v.toFixed(1) + '°';
+let cfgAtual = {};
+
+/* ---------- medidores circulares ---------- */
+const GAUGES = { gFz:{nome:'Freezer',min:-32,max:5}, gRf:{nome:'Refrigerador',min:-4,max:16}, gEv:{nome:'Evaporador',min:-35,max:25} };
+const ARCO = 2 * Math.PI * 40 * 0.75;
+for (const id in GAUGES) {
+ $(id).innerHTML = `<svg viewBox="0 0 100 100"><g transform="rotate(135 50 50)">
+  <circle class="trilho" cx="50" cy="50" r="40" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="${ARCO} 999"/>
+  <circle class="arco" cx="50" cy="50" r="40" fill="none" stroke-width="8" stroke-linecap="round" stroke-dasharray="${ARCO} 999" stroke-dashoffset="${ARCO}"/></g>
+  <g class="marca"><circle cx="50" cy="10" r="3" fill="#fff" opacity=".85"/></g></svg>
+  <b>--</b><div class="nome">${GAUGES[id].nome}</div><div class="sub"></div>`;
+}
+function cor(t) { // azul gelado → verde → laranja
+ if (t <= -15) return '#5ec8ff'; if (t <= 0) return '#7fd8ff'; if (t <= 8) return '#3ddc97'; if (t <= 15) return '#ffb547'; return '#ff7a45';
+}
+function gauge(id, v, alvo, sub, cls) {
+ const g = GAUGES[id], el = $(id), f = x => Math.min(1, Math.max(0, (x - g.min) / (g.max - g.min)));
+ const arco = el.querySelector('.arco');
+ arco.style.strokeDashoffset = v == null ? ARCO : ARCO * (1 - f(v));
+ arco.style.stroke = v == null ? '#ff5d73' : cor(v);
+ const m = el.querySelector('.marca');
+ if (alvo == null) m.style.opacity = 0; else { m.style.opacity = 1; m.style.transform = `rotate(${-135 + 270 * f(alvo)}deg)`; }
+ el.querySelector('b').textContent = t1(v);
+ const s = el.querySelector('.sub'); s.textContent = sub; s.className = 'sub ' + (cls || '');
+}
+
+/* ---------- toast e efeito de clique ---------- */
+let toastT;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('vis'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('vis'), 2600) }
+document.addEventListener('pointerdown', e => {
+ const b = e.target.closest('.btn'); if (!b) return;
+ const r = b.getBoundingClientRect(), o = document.createElement('span'), d = Math.max(r.width, r.height);
+ o.className = 'onda'; o.style.cssText = `width:${d}px;height:${d}px;left:${e.clientX - r.left - d/2}px;top:${e.clientY - r.top - d/2}px`;
+ b.appendChild(o); setTimeout(() => o.remove(), 650);
+});
+
+/* ---------- atualização do estado ---------- */
+const ICONES = {'Resfriando':['❄️',''],'Degelo':['🔥','dg'],'Gotejamento':['💧','go'],'Aguardando ventilador':['🌀','go']};
+let ultLog = '';
+async function atualizar() {
+ let d;
+ try { d = await API.estado(); $('conn').className = '' } catch (e) { $('conn').className = 'off'; $('est').textContent = 'Sem conexão'; return }
+
+ gauge('gFz', d.fz, d.fzSet, d.fzErr ? '⚠ ' + d.fzErr : d.fzPede ? 'pedindo frio' : 'satisfeito', d.fzErr ? 'err' : d.fzPede ? 'pede' : '');
+ gauge('gRf', d.rf, d.rfSet, d.rfErr ? '⚠ ' + d.rfErr : d.rfPede ? 'pedindo frio' : 'satisfeito', d.rfErr ? 'err' : d.rfPede ? 'pede' : '');
+ gauge('gEv', d.ev, d.estado == 'Degelo' ? d.dgFim : null, d.evErr ? '⚠ ' + d.evErr : d.estado == 'Degelo' ? 'alvo ' + d.dgFim + '°' : '', d.evErr ? 'err' : '');
+ $('svFz').textContent = t1(d.fz); $('svRf').textContent = t1(d.rf);
+ $('delta').textContent = d.delta == null ? '--' : d.delta.toFixed(1) + ' °C';
+
+ const [ic, cl] = d.emerg ? ['🚨','em'] : (ICONES[d.estado] || ['❄️','']);
+ $('estIc').textContent = ic; $('estIc').className = 'est-ic ' + cl;
+ $('est').textContent = d.estado + (d.emerg ? ' · emergência' : '');
+ let tx = 'há ' + hm(d.estadoSeg);
+ if (d.dgPend) tx += ' · degelo pendente';
+ if (!d.comp && d.compEspera > 0 && d.estado != 'Degelo' && d.estado != 'Gotejamento') tx += ' · compressor aguarda ' + hm(d.compEspera);
+ $('estT').textContent = tx;
+ const pr = $('prog');
+ if (d.estado == 'Degelo') { pr.style.display = 'block'; pr.firstChild.style.width = Math.min(100, d.estadoSeg / (d.dgMax * 60) * 100) + '%' }
+ else if (d.estado == 'Gotejamento') { pr.style.display = 'block'; pr.firstChild.style.width = Math.min(100, d.estadoSeg / (d.gotej * 60) * 100) + '%' }
+ else pr.style.display = 'none';
+
+ const chip = (id, on, c) => $(id).className = 'chip' + (on ? ' ' + (c || 'on') : '');
+ chip('cComp', d.comp); chip('cFan', d.fan); chip('cRes', d.res, 'quente'); chip('cLuz', d.luz); chip('cGelo', d.gelo);
+ chip('cDmp', d.dmp || d.dmpMov, d.dmpMov ? 'mov' : 'on');
+ $('cDmp').lastChild.textContent = 'Damper ' + (d.dmpMov ? 'movendo' : d.dmp ? 'aberto' : 'fechado');
+
+ // geladeira animada
+ // Um interruptor só para as duas portas: no ESP não se sabe qual abriu (destaca as duas);
+ // no simulador usa a porta que foi aberta de fato.
+ const pRf = d.sim ? d.sim.portaRf : d.porta, pFz = d.sim ? d.sim.portaFz : d.porta;
+ const fr = $('fr'), cls = { fan:d.fan, comp:d.comp, res:d.res, dmp:d.dmp, dmpmov:d.dmpMov, luz:d.luz, prf:pRf, pfz:pFz, gelo:d.gelo };
+ for (const k in cls) fr.classList.toggle(k, !!cls[k]);
+ $('bordaRf').setAttribute('stroke-width', pRf ? 3 : 0); $('bordaFz').setAttribute('stroke-width', pFz ? 3 : 0);
+ if (d.sim) { // só no simulador: gelo no evaporador e água no tanque
+  const hT = Math.min(31, d.sim.geloTopo / 8), hB = Math.min(31, d.sim.geloBase / 8);
+  $('geloTopo').setAttribute('height', hT); $('geloBase').setAttribute('y', 308 - hB); $('geloBase').setAttribute('height', hB);
+  const ht = Math.min(10, d.sim.tanque / 80); $('tanque').setAttribute('y', 356 - ht); $('tanque').setAttribute('height', ht);
+ }
+
+ // alerta de porta
+ const a = []; if (d.porta) a.push('Porta aberta há ' + hm(d.portaSeg));
+ $('alerta').style.display = a.length ? 'flex' : 'none'; $('alerta').className = d.alertaPorta ? 'forte' : ''; $('alertaTx').textContent = a.join(' · ');
+
+ // degelo
+ $('hcd').textContent = (d.compSegDg / 3600).toFixed(1) + ' de ' + d.dgHoras + ' h';
+ $('bHcd').style.width = Math.min(100, d.compSegDg / 36 / d.dgHoras) + '%';
+ $('hd').textContent = (d.segDg / 3600).toFixed(1) + ' h  (máx. ' + d.dgMaxH + ' h)';
+ $('prox').textContent = d.estado == 'Degelo' ? 'em andamento' : d.dgPend ? 'pendente' : '≈ ' + hm(d.proxSeg) + ' · ' + d.proxMot;
+ $('htot').textContent = (d.compSegTot / 3600).toFixed(1) + ' h';
+ if (d.ultDur) {
+  const bom = d.ultMot == 'temperatura', tag = bom ? 'ok' : (d.ultMot == 'manual' ? 'neutro' : 'mau');
+  $('ult').innerHTML = `<b>Último degelo</b> · ${d.ultIni}<br>Duração <b>${hm(d.ultDur)}</b> · fim por <span class="tag ${tag}">${d.ultMot}</span>` +
+   (d.ultAte ? `<br>Chegou ao fim em ${hm(d.ultAte)}` : '') + (d.ultTmax != null ? ` · máx. ${d.ultTmax.toFixed(1)} °C` : '');
+ }
+ $('hora').textContent = d.hora;
+ $('rodape').textContent = (d.sim ? 'Simulação' : 'IP ' + d.ip + ' · ' + (d.rssi ? d.rssi + ' dBm' : 'ponto de acesso')) + ' · ligado há ' + hm(d.up) + ' · firmware ' + d.ver;
+
+ // log
+ const chave = d.log.map(e => e.t + e.m).join('|');
+ if (chave != ultLog) {
+  ultLog = chave;
+  $('log').innerHTML = d.log.slice().reverse().map(e => {
+   const c = /ALERTA|FALHA|EMERG|SEGURAN|MÁXIMO/.test(e.m) ? 'alerta' : /[Dd]egelo/.test(e.m) ? 'deg' : '';
+   return `<div class="ev ${c}"><span class="t">${e.t}</span><span class="m">${e.m.replace(/</g,'&lt;')}</span></div>` }).join('');
+ }
+}
+
+/* ---------- gráfico de 24 h ---------- */
+async function grafico() {
+ let h; try { h = await API.hist() } catch (e) { return }
+ const cv = $('graf'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+ cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr); c.clearRect(0, 0, W, H);
+ const n = h.fz.length; if (n < 2) { c.fillStyle = '#8ea3b8'; c.font = '13px sans-serif'; c.fillText('Coletando dados… (um ponto a cada ' + Math.round(h.passo/60) + ' min)', 10, H/2); return }
+ const tmin = -35, tmax = 20, L = 34, R = 6, T = 6, B = 20;
+ const x = i => L + (W - L - R) * i / (h.max - 1), y = v => T + (H - T - B) * (1 - (v - tmin) / (tmax - tmin));
+ const off = h.max - n, bw = (W - L - R) / (h.max - 1) + .6;
+ for (let i = 0; i < n; i++) { const f = h.f[i];
+  if (f & 4) { c.fillStyle = '#ff7a4540'; c.fillRect(x(i + off) - bw/2, T, bw, H - T - B) }
+  else if (f & 1) { c.fillStyle = '#5ec8ff14'; c.fillRect(x(i + off) - bw/2, T, bw, H - T - B) } }
+ c.strokeStyle = 'rgba(255,255,255,.07)'; c.fillStyle = '#6f8499'; c.font = '10px sans-serif'; c.lineWidth = 1;
+ for (let v = -30; v <= 20; v += 10) { c.beginPath(); c.moveTo(L, y(v)); c.lineTo(W - R, y(v)); c.stroke(); c.fillText(v + '°', 4, y(v) + 3) }
+ const horas = (h.max - 1) * h.passo / 3600;
+ for (let k = 0; k <= 4; k++) c.fillText('-' + Math.round(horas * (1 - k/4)) + 'h', L + (W - L - R) * k / 4 - 10, H - 5);
+ const linha = (arr, cor) => { c.strokeStyle = cor; c.lineWidth = 2; c.lineJoin = 'round'; c.beginPath(); let p = false;
+  arr.forEach((v, i) => { if (v == null) { p = false; return } const X = x(i + off), Y = y(Math.max(tmin, Math.min(tmax, v))); p ? c.lineTo(X, Y) : c.moveTo(X, Y); p = true }); c.stroke() };
+ linha(h.ev, '#c49bff'); linha(h.rf, '#3ddc97'); linha(h.fz, '#5ec8ff');
+}
+
+/* ---------- comandos ---------- */
+const MSG = { degelo:'Degelo solicitado', parar:'Degelo interrompido', testarDamper:'Damper vai se mover', corrigirDamper:'Posição memorizada invertida' };
+async function cmd(c) {
+ try { const r = await API.cmd(c); toast(r && r != 'ok' ? r : MSG[c]) } catch (e) { toast('Falha ao enviar o comando') }
+ setTimeout(atualizar, 300);
+}
+async function reiniciar() { if (window.SIM || confirm('Reiniciar o controlador?')) { toast(await API.cmd('reiniciar') || 'Reiniciando…') } }
+
+/* ---------- configurações ---------- */
+const GRUPOS = [
+ ['Temperaturas', ['fzSet','fzHist','rfSet','rfHist']],
+ ['Compressor', ['espLig','minOff','minOn']],
+ ['Degelo', ['dgHoras','dgMaxH','dgFim','dgExtra','dgMax','dgSeg','dgSemSen','dgDelta','gotej','fanEvap','fanMax']],
+ ['Damper', ['dmpPul','dmpEsp','dmpAuto']],
+ ['Porta e gelo', ['portaOn','portaFan','portaAl','portaInv','geloInv']],
+ ['Saídas', ['releHigh']],
+ ['Sensores NTC', ['r25','beta','rSerie','vcc','offFz','offRf','offEv','filtro']],
+];
+async function abrirCfg() {
+ const d = await API.config(); cfgAtual = d;
+ const por = {}; d.p.forEach(p => por[p.k] = p);
+ const usados = new Set();
+ let h = '';
+ for (const [g, ks] of GRUPOS.concat([['Outros', d.p.map(p => p.k)]])) {
+  const itens = ks.filter(k => por[k] && !usados.has(k)); if (!itens.length) continue;
+  h += `<div class="grupo"><h4>${g}</h4>`;
+  for (const k of itens) { usados.add(k); const p = por[k];
+   h += `<label class="campo"><span>${p.l}<small>${p.min} a ${p.max}${p.u ? ' ' + p.u : ''}</small></span><input type="number" name="${p.k}" value="${+p.v.toFixed(2)}" min="${p.min}" max="${p.max}" step="${p.st}" data-v="${+p.v.toFixed(2)}"></label>` }
+  h += '</div>';
+ }
+ $('campos').innerHTML = h;
+ $('ssid').value = d.ssid; $('wuser').value = d.wuser; $('wmodo').value = d.wmodo;
+ $('campos').oninput = e => e.target.classList.toggle('mudou', e.target.value != e.target.dataset.v);
+ dlg.showModal();
+}
+async function salvar(e) {
+ e.preventDefault();
+ const b = new URLSearchParams(new FormData($('cfg')));
+ try { toast(await API.salvar(b)); dlg.close(); atualizar() } catch (x) { toast('Falha ao salvar') }
+}
+
+/* ---------- OTA ---------- */
+function enviarOta() {
+ const f = $('otaArq').files[0]; if (!f) return toast('Escolha o arquivo .bin');
+ if (window.SIM) return toast('Não disponível na simulação');
+ if (!confirm('Enviar ' + f.name + ' (' + Math.round(f.size/1024) + ' KB)? As cargas serão desligadas.')) return;
+ const x = new XMLHttpRequest(), fd = new FormData(); fd.append('firmware', f, f.name);
+ x.upload.onprogress = e => { const p = e.loaded / e.total * 100; $('otaBar').firstChild.style.width = p + '%'; $('otaMsg').textContent = 'Enviando ' + p.toFixed(0) + '%' };
+ x.onload = () => { $('otaMsg').textContent = x.status == 200 ? 'Pronto! Reiniciando… a página volta em ~15 s' : 'Erro: ' + x.responseText; if (x.status == 200) setTimeout(() => location.reload(), 15000) };
+ x.onerror = () => $('otaMsg').textContent = 'Falha na conexão';
+ x.open('POST', '/update'); x.send(fd);
+}
+
+/* ---------- ciclo ---------- */
+if (window.SIM) $('simTag').style.display = 'inline';
+atualizar(); grafico();
+setInterval(atualizar, window.SIM ? 250 : 2000);
+setInterval(grafico, window.SIM ? 1000 : 60000);
+addEventListener('resize', grafico);
+</script>
+</body></html>

@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Esquema elétrico — Geladeira Web</title>
+<meta name="claude:search" content="Esquema elétrico de um controlador de geladeira frost free com ESP32-C3, módulos de relé com optoacoplador, sensores NTC, fonte 127 V para 12 V e 5 V, leitura da porta por optoacoplador em paralelo com a lâmpada de 127 V e damper motorizado. Traz tabela de ligações dos pinos, o mapeamento das cores do chicote original para o controlador, lista de materiais e cuidados de segurança com a rede elétrica. Diagrama em SVG escuro com fios coloridos por tensão.">
+<style>
+:root{--bg:#07101f;--card:rgba(255,255,255,.05);--bd:rgba(255,255,255,.09);--tx:#eaf2fb;--mut:#8ea3b8;--fase:#ff6b6b;--neutro:#5ec8ff;--v12:#ffb547;--v5:#f78fb3;--v33:#c49bff;--sig:#c9d6e3;--gnd:#7fa08a;--ok:#3ddc97}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;color:var(--tx);background:linear-gradient(160deg,#07101f,#0c2233) fixed;font-size:15px;line-height:1.5}
+header{padding:28px 20px 8px;max-width:1200px;margin:auto}
+header h1{margin:0;font-size:26px}header p{color:var(--mut);margin:6px 0 0}
+main{max-width:1200px;margin:auto;padding:12px 20px 40px;display:grid;gap:18px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:18px}
+.card h2{margin:0 0 12px;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.esq{overflow:auto;background:#081321;border-radius:12px;border:1px solid var(--bd)}
+.esq svg{display:block;min-width:1100px;width:100%;height:auto}
+.barra{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.btn{padding:9px 14px;border-radius:10px;border:1px solid var(--bd);background:rgba(255,255,255,.06);color:var(--tx);font:600 13px inherit;font-family:inherit;cursor:pointer}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;color:var(--mut)}
+.leg i{display:inline-block;width:22px;height:4px;border-radius:2px;margin-right:6px;vertical-align:3px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.07);vertical-align:top}
+th{color:var(--mut);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.06em}
+td code{background:rgba(255,255,255,.07);padding:1px 6px;border-radius:5px;font-size:13px}
+.tw{overflow:auto}
+.aviso{border-left:4px solid #ff5d73;background:rgba(255,93,115,.08);padding:12px 14px;border-radius:10px;margin:10px 0}
+ol li,ul li{margin:6px 0}
+.tag{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700}
+.t-hv{background:#ff6b6b26;color:#ff9b9b}.t-lv{background:#3ddc9722;color:#7deab8}
+@media print{body{background:#fff;color:#000}.card{border-color:#ccc}.btn{display:none}}
+svg text{font-family:"Segoe UI",system-ui,sans-serif}
+</style></head><body>
+<header>
+ <h1>⚡ Esquema elétrico — Geladeira Web</h1>
+ <p>Brastemp Ative Inverse BRE50 · 127 V · ESP32-C3 Super Mini · módulos de relé com optoacoplador (ativos em LOW) · NTC 2,7 kΩ com divisor de 5k1</p>
+</header>
+<main>
+
+<section class="card">
+ <h2>Esquema</h2>
+ <div class="barra">
+  <button class="btn" onclick="copiar()">⧉ Copiar SVG</button>
+  <button class="btn" onclick="baixar()">⬇ Baixar SVG</button>
+  <button class="btn" onclick="print()">🖨 Imprimir</button>
+  <div class="leg"><span><i style="background:var(--fase)"></i>Fase 127 V</span><span><i style="background:var(--neutro)"></i>Neutro</span><span><i style="background:var(--v12)"></i>+12 V</span><span><i style="background:var(--v5)"></i>+5 V</span><span><i style="background:var(--v33)"></i>3V3</span><span><i style="background:var(--gnd)"></i>GND</span><span><i style="background:var(--sig)"></i>Sinal</span></div>
+ </div>
+ <div class="esq" id="esq"></div>
+</section>
+
+<section class="card">
+ <h2>Tabela de ligações</h2>
+ <div class="tw"><table>
+  <thead><tr><th>Pino</th><th>Função</th><th>Liga em</th><th>Observações</th></tr></thead>
+  <tbody>
+   <tr><td><code>5V</code></td><td>Alimentação</td><td>Saída do MP1584 (5,0 V)</td><td>Ajuste o MP1584 para 5,0 V <b>antes</b> de ligar o ESP.</td></tr>
+   <tr><td><code>GND</code></td><td>Terra comum</td><td>HLK (−), MP1584 (−), GND dos módulos de relé, emissor do PC817</td><td>Um ponto de GND em estrela perto do ESP.</td></tr>
+   <tr><td><code>3V3</code></td><td>Referência dos NTCs</td><td>Um lado dos 3 NTCs e o VCC (lado do opto) dos módulos de relé</td><td>Meça a tensão real e ponha em “Tensão real do 3V3” na página.</td></tr>
+   <tr><td><code>GPIO0</code></td><td>ADC — NTC freezer (ar)</td><td>NTC ↔ 3V3; 5k1 e 100 nF ao GND</td><td>ADC1, funciona com Wi-Fi.</td></tr>
+   <tr><td><code>GPIO1</code></td><td>ADC — NTC refrigerador</td><td>idem</td><td></td></tr>
+   <tr><td><code>GPIO3</code></td><td>ADC — NTC evaporador</td><td>idem</td><td>NTC preso no evaporador (fim do degelo).</td></tr>
+   <tr><td><code>GPIO4</code></td><td>Entrada — gelo pronto</td><td>Contato da bandeja → GND</td><td>Pull-up interno. 1 kΩ em série + 100 nF ao GND.</td></tr>
+   <tr><td><code>GPIO20</code></td><td>Entrada — porta (as duas)</td><td>Coletor do PC817 (pino 4); emissor (pino 3) ao GND</td><td>Pull-up interno; LOW = porta aberta. 10 kΩ ao 3V3 e 4,7 µF ao GND são opcionais (deixam o nível contínuo).</td></tr>
+   <tr><td><code>GPIO21</code>, <code>GPIO8</code></td><td>—</td><td>Livres</td><td>Sem saída de luz: a lâmpada acende pelo interruptor.</td></tr>
+   <tr><td><code>GPIO5</code></td><td>Saída — compressor</td><td>IN do módulo K1 (30 A)</td><td rowspan="4"><b>Ativo em LOW</b> (<code>RELE_ON LOW</code>). Em cada módulo: VCC no 3V3, JD-VCC no +5 V, GND comum, <b>jumper VCC–JD-VCC retirado</b>. O firmware põe o pino em HIGH antes de configurá-lo como saída, para o relé não pulsar no boot.</td></tr>
+   <tr><td><code>GPIO6</code></td><td>Saída — ventilador</td><td>IN do módulo K2 (10 A)</td></tr>
+   <tr><td><code>GPIO7</code></td><td>Saída — resistência de degelo</td><td>IN do módulo K3 (10 A)</td></tr>
+   <tr><td><code>GPIO10</code></td><td>Saída — pulso do damper</td><td>IN do módulo K4 (10 A)</td></tr>
+      <tr><td><code>GPIO2</code>, <code>GPIO9</code></td><td>—</td><td>Não usar</td><td>Pinos de strapping.</td></tr>
+  </tbody>
+ </table></div>
+ <h2 style="margin-top:20px">Lado de 127 V</h2>
+ <div class="tw"><table>
+  <thead><tr><th>Carga</th><th>Ligação</th><th>Contato</th><th>Observações</th></tr></thead>
+  <tbody>
+   <tr><td>Compressor</td><td>Fase → F1 → K1 (NA) → relé de partida/protetor originais → compressor → neutro</td><td>K1 30 A</td><td>Mantenha o relé PTC de partida e o protetor térmico originais. Fio 1,5 mm².</td></tr>
+   <tr><td>Ventilador do evaporador</td><td>Fase → K2 (NA) → ventilador → neutro</td><td>K2 10 A</td><td></td></tr>
+   <tr><td>Resistência de degelo (~60 Ω, ~270 W, ~2,1 A)</td><td>Fase → K3 (NA) → termofusível → resistência → neutro</td><td>K3 10 A</td><td>O termofusível em série nunca deve ser removido.</td></tr>
+   <tr><td>Damper</td><td>Fase → came → motor → neutro (original). Fio do meio (came ↔ motor) ← K4 (NA) ← fase</td><td>K4 10 A</td><td>Pulso de 3 s. <b>Sem snubber RC</b> nesse contato: a fuga mantém o motor girando.</td></tr>
+  </tbody>
+ </table></div>
+</section>
+
+<section class="card">
+ <h2>Chicote original (diagrama W10345908 da etiqueta)</h2>
+ <p style="color:var(--mut);font-size:13.5px;margin-top:0">Tirado do diagrama colado na geladeira (foto em <code>esquema eletrico/</code>). O diagrama serve para 127 e 220 V. <b>Confira cada fio com o multímetro</b> antes de ligar: cor, continuidade e, com a geladeira desligada da tomada, que nenhum fio de sensor encosta na rede.</p>
+ <div class="aviso" style="border-color:#ffb547;background:rgba(255,181,71,.08)"><b>Duas diferenças em relação ao plano:</b><br>
+  1. <b>Os interruptores das portas estão na rede de 127 V e em paralelo.</b> O interruptor duplo K liga a lâmpada (marrom → lâmpada → <b>cinza</b> → K → azul). A placa antiga lia a porta pela tensão no fio cinza (CN2-2). As duas portas estão no mesmo par de fios, então a placa só sabia que “alguma porta” estava aberta.<br>
+  2. <b>A lâmpada P é de 127 V</b> (ligada direto ao marrom), não de 12 V. Ela continua ligada ao interruptor; o controlador só lê a porta. Veja “Porta” abaixo.</div>
+ <div class="tw"><table>
+  <thead><tr><th>Componente</th><th>Fios (cor)</th><th>Na placa antiga</th><th>No controlador novo</th></tr></thead>
+  <tbody>
+   <tr><td>Cordão (A)</td><td><b>marrom</b> = fase · <b>azul</b> = neutro · verde/amarelo = terra</td><td>CN1-1 marrom, CN1-2 azul</td><td>Marrom → F1 → barramento de fase dos relés e F2/HLK. Azul → neutro. Terra no chassi e no compressor, como está.</td></tr>
+   <tr><td>Compressor (D) + protetor (B) + PTC (E)</td><td><b>azul</b> (ao protetor) · <b>branco</b> (ao PTC/relé)</td><td>CN1-3 azul, CN1-4 branco</td><td>Branco → contato NA do <b>K1</b> (fase). Azul → neutro. Capacitor Q (se existir) fica como está.</td></tr>
+   <tr><td>Resistência de degelo (O) + termofusível (N)</td><td>azul (direto do cordão) · <b>branco</b> (ao termofusível)</td><td>CN2-10 branco</td><td>Branco → NA do <b>K3</b> (fase). O azul já vai ao neutro pelo chicote.</td></tr>
+   <tr><td>Ventilador do freezer (M)</td><td><b>laranja</b> · azul</td><td>CN2-8 laranja, CN2-4 azul</td><td>Laranja → NA do <b>K2</b> (fase). Azul → neutro.</td></tr>
+   <tr><td>Damper (L): motor + came</td><td><b>vermelho</b> (came) · <b>azul</b> (entre came e motor) · <b>preto</b> (motor)</td><td>CN2-1 vermelho, CN2-5 azul, CN2-9 preto</td><td>Confirma a ligação descrita: <b>vermelho → fase fixa</b> (pelo F1), <b>preto → neutro</b>, <b>azul (o fio do meio) → NA do K4</b> (pulso). Atenção: aqui o azul do damper <b>não é neutro</b>.</td></tr>
+   <tr><td>Lâmpada (P) + portas (K)</td><td>marrom (lâmpada) · <b>cinza</b> (lâmpada ↔ K) · azul (K)</td><td>CN2-2 cinza (leitura da porta), CN2-4 azul</td><td>Ficam como estão. Um PC817 em paralelo com a lâmpada (marrom e cinza) → GPIO20. Veja “Porta” abaixo.</td></tr>
+   <tr><td>Sensor de degelo (H) — evaporador</td><td><b>vermelho + vermelho</b></td><td>CN3-3 e CN3-6</td><td>NTC evaporador: 3V3 e <b>GPIO3</b> (5k1 + 100 nF ao GND).</td></tr>
+   <tr><td>Sensor do freezer (I)</td><td><b>marrom + marrom</b></td><td>CN3-2 e CN3-5</td><td>NTC freezer: 3V3 e <b>GPIO0</b>.</td></tr>
+   <tr><td>Sensor do refrigerador (J)</td><td><b>branco + branco</b></td><td>CN3-1 e CN3-4</td><td>NTC refrigerador: 3V3 e <b>GPIO1</b>.</td></tr>
+   <tr><td>Placa de interface (G) + chave S</td><td>preto, branco, vermelho</td><td>CN4-3, CN4-2, CN4-1</td><td>Não é usada (o painel vira a página web). Isole os três fios.</td></tr>
+  </tbody>
+ </table></div>
+ <p style="color:var(--mut);font-size:13.5px">O sensor de gelo pronto não aparece no diagrama: identifique os fios dele direto na bandeja.</p>
+
+ <h2 style="margin-top:20px">Porta: lendo o sinal de 127 V com optoacoplador</h2>
+ <p>Um interruptor só para as duas portas, <b>em série com a única lâmpada</b> (no refrigerador): marrom → lâmpada → cinza → interruptor → azul. A lâmpada continua igual de fábrica. O controlador só <b>lê</b> a porta, com o LED de um optoacoplador <b>em paralelo com a lâmpada</b> (entre marrom e cinza):</p>
+ <ul>
+  <li><b>Porta fechada:</b> o interruptor fica aberto e não há tensão na lâmpada nem no LED. O GPIO20 fica em HIGH (pull-up).</li>
+  <li><b>Porta aberta:</b> o interruptor fecha e a lâmpada recebe 127 V. O LED também, então o transistor do opto conduz e o GPIO20 vai a LOW.</li>
+ </ul>
+ <div class="tw"><table>
+  <thead><tr><th>Peça</th><th>Valor</th><th>Por quê</th></tr></thead>
+  <tbody>
+   <tr><td>R1 + R2 (em série, no marrom)</td><td>2 × 47 kΩ, ½ W</td><td>127 V ÷ 94 kΩ ≈ 1,35 mA no LED (pico ≈ 1,9 mA). Cada resistor dissipa ≈ 0,09 W e aguenta metade da tensão de pico (180 V). Dois resistores em série porque resistores comuns são de 200–250 V.</td></tr>
+   <tr><td>PC817 (ou EL817, LTV-817)</td><td>CTR ≥ 50%</td><td>Com 1,35 mA no LED, o transistor conduz ≈ 0,7 mA ou mais: sobra para vencer o pull-up interno (~45 kΩ, 70 µA) e até um de 10 kΩ (0,33 mA).</td></tr>
+   <tr><td>D1</td><td>1N4148, em antiparalelo com o LED (cátodo no ânodo do LED)</td><td>No semiciclo negativo, o LED do PC817 só aguenta 6 V reversos. O diodo conduz e protege o LED.</td></tr>
+   <tr><td>Pull-up</td><td>Interno do ESP (ou 10 kΩ ao 3V3)</td><td>Os 10 kΩ externos deixam a entrada menos sensível a ruído no chicote.</td></tr>
+   <tr><td>C (opcional)</td><td>4,7 µF entre GPIO20 e GND</td><td>O LED só acende em metade de cada ciclo de 60 Hz. O capacitor segura o nível baixo entre os pulsos. Sem ele também funciona: o firmware segura cada pulso por 40 ms.</td></tr>
+  </tbody>
+ </table></div>
+ <p style="color:var(--mut);font-size:13.5px">Alternativa sem o diodo: um opto de entrada AC (<b>PC814</b>, LTV-814 ou H11AA1), que tem dois LEDs em antiparalelo e conduz nos dois semiciclos. Os mesmos 2 × 47 kΩ servem.</p>
+ <p style="color:var(--mut);font-size:13.5px">Na página (Porta e gelo): “Ler sensor de porta” = <b>1</b> e “Porta aberta = contato fechado” = <b>1</b> (padrões). Com qualquer porta aberta, o ventilador para por até 2 min e o alerta aparece depois de 2 min.</p>
+ <div class="aviso">O lado do LED (resistores, diodo, pinos 1 e 2 do PC817) está na rede de 127 V. Monte-o no lado de alta tensão da placa, com pelo menos <b>6 mm</b> entre os pinos 1–2 e 3–4 do PC817 (faça uma fenda na placa embaixo dele se puder). Só os pinos 3 e 4 vão para o lado do ESP.</div>
+</section>
+
+<section class="card">
+ <h2>Lista de materiais</h2>
+ <div class="tw"><table>
+  <thead><tr><th>Qtd</th><th>Item</th><th>Detalhe</th></tr></thead>
+  <tbody>
+   <tr><td>1</td><td>ESP32-C3 Super Mini</td><td>Com USB-C; gravação inicial pela USB, depois OTA.</td></tr>
+   <tr><td>1</td><td>Fonte HLK-10M12</td><td>127/220 V → 12 V, 10 W (isolada).</td></tr>
+   <tr><td>1</td><td>Módulo buck MP1584</td><td>12 V → 5,0 V (ajustar o trimpot antes de ligar o ESP).</td></tr>
+   <tr><td>1</td><td>Módulo de relé 30 A, 5 V, com optoacoplador e JD-VCC (K1)</td><td>Ex.: módulo com SLA-05VDC-SL-C, entrada ativa em LOW. Bobina ≈ 180 mA.</td></tr>
+   <tr><td>1</td><td>Módulo de 4 relés 10 A (ou 3 de 1 canal), 5 V, com optoacoplador e JD-VCC (K2–K4)</td><td>SRD-05VDC-SL-C, entrada ativa em LOW. Bobina ≈ 70–90 mA. Usa 3 canais; o 4º fica livre (IN sem ligar = desligado).</td></tr>
+   <tr><td>1</td><td>Optoacoplador PC817 (DIP-4) + soquete</td><td>Leitura da porta. Ou PC814 (entrada AC), sem o 1N4148.</td></tr>
+   <tr><td>2</td><td>Resistor 47 kΩ ½ W</td><td>Em série com o LED do PC817 (lado de 127 V).</td></tr>
+   <tr><td>1</td><td>Diodo 1N4148</td><td>Antiparalelo com o LED do PC817.</td></tr>
+   <tr><td>(1 + 1)</td><td>Resistor 10 kΩ e capacitor 4,7 µF</td><td>Opcionais, no GPIO20.</td></tr>
+   <tr><td>3</td><td>Resistor 5k1 1%</td><td>Divisores dos NTCs.</td></tr>
+   <tr><td>1</td><td>Resistor 1 kΩ</td><td>Em série na entrada do gelo (GPIO4).</td></tr>
+      <tr><td>4</td><td>Capacitor cerâmico 100 nF</td><td>3 nos ADCs, 1 na entrada do gelo.</td></tr>
+   <tr><td>2</td><td>Eletrolítico 470 µF/16 V e 100 µF/25 V</td><td>Na saída 5 V (pico das bobinas) e na saída 12 V.</td></tr>
+   <tr><td>1</td><td>Fusível F1 10 A retardado + porta-fusível</td><td>Geral (corrente de partida do compressor).</td></tr>
+   <tr><td>1</td><td>Fusível F2 500 mA + porta-fusível</td><td>Entrada da HLK-10M12.</td></tr>
+   <tr><td>1</td><td>Varistor 14D201K (opcional)</td><td>Entre fase e neutro, depois do F1.</td></tr>
+   <tr><td>1</td><td>Diodo Schottky 1N5819 (opcional)</td><td>Entre MP1584 e o pino 5V, se for usar a USB com a fonte ligada.</td></tr>
+   <tr><td>—</td><td>Bornes KRE, caixa plástica fechada, fios 1,5 mm² (compressor/fase) e 0,75 mm² (demais cargas), espaguete termo-retrátil</td><td></td></tr>
+   <tr><td>—</td><td>Aproveitados da geladeira</td><td>3 NTCs 2,7 kΩ, ventilador, resistência + termofusível, damper, interruptor das portas e lâmpada de 127 V (ficam como estão), sensor de gelo, relé de partida e protetor do compressor.</td></tr>
+  </tbody>
+ </table></div>
+ <p style="color:var(--mut);font-size:13.5px">Consumo no 5 V com tudo ligado: ≈ 180 + 3 × 90 mA (bobinas dos módulos) + 100 mA (ESP com Wi-Fi) ≈ 0,55 A ≈ 2,8 W. Cabe com folga nos 10 W da HLK-10M12.</p>
+</section>
+
+<section class="card">
+ <h2>Cuidados de segurança</h2>
+ <div class="aviso"><b>127 V mata.</b> Monte e altere a placa sempre com a geladeira <b>fora da tomada</b>. Se não tiver experiência com rede elétrica, peça ajuda a um eletricista.</div>
+ <ol>
+  <li><span class="tag t-hv">127 V</span> Separe fisicamente o lado de rede (bornes, contatos dos relés, fusíveis) do lado de baixa tensão: pelo menos <b>6 mm</b> de distância na placa, com fenda se puder, e trilhas largas ou fio por baixo nos caminhos do compressor e da resistência.</li>
+  <li><span class="tag t-hv">127 V</span> Use <b>F1 retardado</b> (o compressor puxa várias vezes a corrente nominal na partida) e mantenha o <b>relé de partida PTC e o protetor térmico originais</b> do compressor.</li>
+  <li><span class="tag t-hv">127 V</span> <b>Nunca</b> retire o termofusível em série com a resistência. A segurança de 25 °C do firmware não substitui a proteção física.</li>
+  <li><span class="tag t-hv">127 V</span> O gabinete precisa estar <b>aterrado</b>: tomada com terra ligado ao chassi, como de fábrica.</li>
+  <li><span class="tag t-hv">127 V</span> Não ponha snubber RC sobre o contato do damper (K4). Se quiser filtrar faíscas no compressor ou no ventilador, use o RC <i>sobre a carga</i>, nunca sobre o contato.</li>
+  <li><span class="tag t-hv">127 V</span> Primeira energização com uma <b>lâmpada incandescente em série</b> na fase (lâmpada de teste): um curto acende a lâmpada em vez de queimar a placa.</li>
+  <li><span class="tag t-lv">BT</span> Os fios dos NTCs e das portas correm no mesmo chicote que os de 127 V. Confira com o multímetro que <b>nenhum deles</b> ainda está ligado à rede ou à placa antiga (os interruptores das portas ligavam a lâmpada).</li>
+  <li><span class="tag t-lv">BT</span> Ajuste o MP1584 para <b>5,0 V</b> com o multímetro antes de ligar o ESP e os relés.</li>
+  <li><span class="tag t-lv">BT</span> Nos módulos de relé, <b>retire o jumper VCC–JD-VCC</b>: VCC no 3V3 do ESP (só o LED do optoacoplador) e JD-VCC no +5 V (bobinas). Com o jumper, os 5 V chegariam ao lado do ESP e o relé não desligaria direito com 3,3 V no IN. Confira com o multímetro que o IN fica em ~3,3 V com o relé desligado.</li>
+  <li><span class="tag t-lv">BT</span> Durante o boot e a gravação os pinos ficam flutuando por instantes; com módulo opto ativo em LOW isso não aciona o relé (sem corrente no LED). Mesmo assim, grave sempre com 127 V desligado.</li>
+  <li><span class="tag t-lv">BT</span> Para gravar pela USB com a fonte ligada, use o diodo Schottky entre o MP1584 e o pino 5V. Mais simples: grave a primeira vez só pela USB (sem 127 V) e depois use OTA.</li>
+  <li><span class="tag t-lv">BT</span> Caixa fechada, longe da água do degelo e do calor do compressor. Verniz de proteção (conformal) na placa ajuda contra a condensação.</li>
+  <li>Teste sem o compressor primeiro: confira na página e com lâmpadas no lugar das cargas se cada relé liga na hora certa, e se o damper alterna a cada pulso. Depois teste um degelo forçado acompanhando a temperatura do evaporador.</li>
+ </ol>
+</section>
+</main>
+
+<script>
+/* ==== desenho do esquema (SVG gerado por funções simples) ==== */
+const COR = {fase:'#ff6b6b',neutro:'#5ec8ff',v12:'#ffb547',v5:'#f78fb3',v33:'#c49bff',sig:'#c9d6e3',gnd:'#7fa08a',txt:'#eaf2fb',mut:'#8ea3b8',caixa:'#13253a'};
+const S = [];
+const fio = (pts, c = COR.sig, w = 2) => S.push(`<polyline points="${pts.map(p => p.join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`);
+const tx = (x, y, t, o = {}) => S.push(`<text x="${x}" y="${y}" font-size="${o.s || 12}" fill="${o.c || COR.txt}" text-anchor="${o.a || 'start'}" font-weight="${o.w || 400}">${t}</text>`);
+const ponto = (x, y, c = COR.sig) => S.push(`<circle cx="${x}" cy="${y}" r="3.5" fill="${c}"/>`);
+function terra(x, y, c = COR.gnd) { fio([[x, y], [x, y + 10]], c); S.push(`<path d="M${x-10} ${y+10}h20M${x-6} ${y+15}h12M${x-2} ${y+20}h4" stroke="${c}" stroke-width="2"/>`) }
+function rede(x, y, nome, c, lado = 'e') { // etiqueta de rede (net label)
+ const w = nome.length * 7.5 + 14, x0 = lado === 'e' ? x - w : x;
+ S.push(`<rect x="${x0}" y="${y-10}" width="${w}" height="20" rx="10" fill="${c}22" stroke="${c}"/>`); tx(x0 + w / 2, y + 4, nome, {a:'middle', c, w:700, s:11}) }
+function resH(x1, x2, y, rot, c = COR.sig, sub) { const m = (x1 + x2) / 2; fio([[x1, y], [m - 18, y]], c); fio([[m + 18, y], [x2, y]], c);
+ S.push(`<rect x="${m-18}" y="${y-6}" width="36" height="12" rx="2" fill="#081321" stroke="${c}" stroke-width="2"/>`); tx(m, y - 11, rot, {a:'middle', s:11, c:COR.mut}); if (sub) tx(m, y + 22, sub, {a:'middle', s:10, c:COR.mut}) }
+function resV(x, y1, y2, rot, c = COR.sig) { const m = (y1 + y2) / 2; fio([[x, y1], [x, m - 14]], c); fio([[x, m + 14], [x, y2]], c);
+ S.push(`<rect x="${x-6}" y="${m-14}" width="12" height="28" rx="2" fill="#081321" stroke="${c}" stroke-width="2"/>`); tx(x + 10, m + 4, rot, {s:11, c:COR.mut}) }
+function capV(x, y1, y2, rot) { const m = (y1 + y2) / 2; fio([[x, y1], [x, m - 3]]); fio([[x, m + 3], [x, y2]]);
+ S.push(`<path d="M${x-9} ${m-3}h18M${x-9} ${m+3}h18" stroke="${COR.sig}" stroke-width="2.5"/>`); tx(x + 12, m + 4, rot, {s:11, c:COR.mut}) }
+function ntcH(x1, x2, y, rot) { resH(x1, x2, y, rot, COR.v33); const m = (x1 + x2) / 2; S.push(`<path d="M${m-22} ${y+12}l10 0l24 -24" fill="none" stroke="${COR.v33}" stroke-width="1.5"/>`); tx(m + 16, y + 16, 't°', {s:10, c:COR.v33}) }
+function chave(x1, x2, y, rot, c = COR.sig) { // interruptor NA
+ fio([[x1, y], [x1 + 12, y]], c); fio([[x2 - 12, y], [x2, y]], c);
+ S.push(`<circle cx="${x1+12}" cy="${y}" r="3" fill="none" stroke="${c}" stroke-width="2"/><circle cx="${x2-12}" cy="${y}" r="3" fill="none" stroke="${c}" stroke-width="2"/><line x1="${x1+14}" y1="${y-2}" x2="${x2-14}" y2="${y-14}" stroke="${c}" stroke-width="2.2"/>`);
+ tx((x1 + x2) / 2, y - 18, rot, {a:'middle', s:11, c:COR.mut}) }
+function fusivel(x1, x2, y, rot, c = COR.fase, vert) {
+ if (vert) { const m = (x1 + x2) / 2; fio([[y, x1], [y, m - 15]], c); fio([[y, m + 15], [y, x2]], c);
+  S.push(`<rect x="${y-6}" y="${m-15}" width="12" height="30" rx="3" fill="#081321" stroke="${c}" stroke-width="2"/><line x1="${y}" y1="${m-15}" x2="${y}" y2="${m+15}" stroke="${c}"/>`); tx(y + 12, m + 4, rot, {s:11, c:COR.mut}); return }
+ const m = (x1 + x2) / 2; fio([[x1, y], [m - 15, y]], c); fio([[m + 15, y], [x2, y]], c);
+ S.push(`<rect x="${m-15}" y="${y-6}" width="30" height="12" rx="3" fill="#081321" stroke="${c}" stroke-width="2"/><line x1="${m-15}" y1="${y}" x2="${m+15}" y2="${y}" stroke="${c}"/>`); tx(m, y - 11, rot, {a:'middle', s:11, c:COR.mut}) }
+function motor(cx, cy, rot) { S.push(`<circle cx="${cx}" cy="${cy}" r="16" fill="#081321" stroke="${COR.fase}" stroke-width="2"/>`); tx(cx, cy + 5, 'M', {a:'middle', w:700, s:14}); tx(cx, cy + 32, rot, {a:'middle', s:11, c:COR.mut}) }
+function caixa(x, y, w, h, titulo, sub, c = '#4b6c8b') { S.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${COR.caixa}" stroke="${c}" stroke-width="2"/>`); tx(x + w / 2, y + 18, titulo, {a:'middle', w:700, s:13}); if (sub) tx(x + w / 2, y + 33, sub, {a:'middle', s:10.5, c:COR.mut}) }
+const pinoE = (y, nome, c = COR.sig) => { fio([[560, y], [580, y]], c); tx(588, y + 4, nome, {s:11.5}) };
+const pinoD = (y, nome, c = COR.sig) => { fio([[760, y], [780, y]], c); tx(752, y + 4, nome, {s:11.5, a:'end'}) };
+
+// ---------- regiões
+S.push(`<rect x="1120" y="24" width="328" height="560" rx="14" fill="#ff6b6b0d" stroke="#ff6b6b55" stroke-dasharray="6 5"/>`);
+tx(1436, 44, '⚠ 127 V — CARGAS', {a:'end', c:'#ff9b9b', w:700, s:12});
+S.push(`<rect x="10" y="24" width="250" height="236" rx="14" fill="#ff6b6b0a" stroke="#ff6b6b44" stroke-dasharray="6 5"/>`);
+tx(18, 44, '⚠ 127 V — ENTRADA', {c:'#ff9b9b', w:700, s:12});
+
+// ---------- entrada de rede e fonte
+tx(18, 72, 'FASE', {c:COR.fase, w:700, s:11}); tx(18, 152, 'NEUTRO', {c:COR.neutro, w:700, s:11});
+fio([[20, 80], [60, 80]], COR.fase); fusivel(60, 140, 80, 'F1 10 A retardado'); fio([[140, 80], [1150, 80], [1150, 520]], COR.fase);
+fio([[20, 160], [1420, 160], [1420, 450]], COR.neutro);
+ponto(225, 80, COR.fase);
+fusivel(90, 140, 225, 'F2 500 mA', COR.fase, true); fio([[225, 80], [225, 90]], COR.fase); fio([[225, 140], [225, 190], [270, 190]], COR.fase);
+ponto(205, 160, COR.neutro); fio([[205, 160], [205, 230], [270, 230]], COR.neutro);
+caixa(270, 170, 100, 80, 'HLK-10M12', '127 V → 12 V 10 W');
+tx(276, 194, 'L', {s:10, c:COR.mut}); tx(276, 234, 'N', {s:10, c:COR.mut}); tx(364, 194, '+', {s:10, a:'end', c:COR.mut}); tx(364, 234, '−', {s:10, a:'end', c:COR.mut});
+fio([[370, 190], [430, 190]], COR.v12); ponto(400, 190, COR.v12); fio([[400, 190], [400, 130]], COR.v12); rede(400, 120, '+12V', COR.v12, 'd');
+fio([[370, 230], [430, 230]], COR.gnd); ponto(400, 230, COR.gnd); terra(400, 230 + 0);
+capV(418, 190, 230, ''); tx(418, 262, '100 µF', {a:'middle', s:10, c:COR.mut});
+caixa(430, 170, 100, 80, 'MP1584', '12 V → 5,0 V');
+fio([[530, 190], [560, 190]], COR.v5); rede(560, 190, '+5V', COR.v5, 'd');
+fio([[530, 230], [545, 230]], COR.gnd); terra(545, 230);
+tx(480, 270, '470 µF na saída', {a:'middle', s:10, c:COR.mut});
+
+// ---------- ESP32-C3
+caixa(580, 300, 180, 500, 'ESP32-C3', 'Super Mini', '#6c8cff');
+pinoE(330, '5V', COR.v5); rede(560, 330, '+5V', COR.v5, 'e');
+pinoE(355, 'GND', COR.gnd); fio([[540, 355], [560, 355]], COR.gnd); terra(540, 355);
+pinoE(385, '3V3', COR.v33); rede(560, 385, '3V3 (saída)', COR.v33, 'e');
+
+// NTCs
+[[430, 'GPIO0', 'NTC freezer'], [505, 'GPIO1', 'NTC refrigerador'], [580, 'GPIO3', 'NTC evaporador']].forEach(([y, p, n]) => {
+ rede(70, y, '3V3', COR.v33, 'e'); fio([[70, y], [90, y]], COR.v33); ntcH(90, 170, y, n + ' 2,7k'); fio([[170, y], [560, y]]);
+ ponto(250, y); resV(250, y, y + 46, '5k1'); terra(250, y + 46);
+ ponto(330, y); capV(330, y, y + 40, '100 nF'); terra(330, y + 40);
+ pinoE(y, p + ' · ADC');
+});
+// entradas
+[[660, 'GPIO4', 'Bandeja de gelo']].forEach(([y, p, n]) => {
+ terra(50, y); chave(50, 130, y, n); fio([[130, y], [240, y]]); resH(240, 310, y, '1 k'); fio([[310, y], [560, y]]);
+ ponto(420, y); capV(420, y, y + 26, '100 nF'); terra(420, y + 26);
+ pinoE(y, p + ' · pull-up');
+});
+
+// ---------- saídas → módulos de relé com optoacoplador (ativos em LOW)
+tx(800, 272, 'MÓDULOS DE RELÉ (opto, ativo em LOW)', {s:11, c:COR.mut, w:700});
+tx(800, 286, 'jumper VCC–JD-VCC retirado', {s:10, c:'#ff9b9b'});
+// barramentos comuns dos 4 módulos (desenhados antes, as caixas ficam por cima)
+fio([[893, 365], [893, 578], [870, 578], [870, 592]], COR.v33); rede(870, 602, '3V3', COR.v33, 'e');
+fio([[972, 365], [972, 578], [995, 578], [995, 592]], COR.v5); rede(995, 602, '+5V', COR.v5, 'd');
+fio([[928, 365], [928, 590]], COR.gnd); terra(928, 590);
+[[327, 'GPIO5', 'K1', '30 A'], [392, 'GPIO6', 'K2', '10 A'], [457, 'GPIO7', 'K3', '10 A'], [522, 'GPIO10', 'K4', '10 A']].forEach(([y, p, k, a]) => {
+ pinoD(y, p); fio([[780, y], [880, y]]);
+ S.push(`<rect x="880" y="${y-24}" width="150" height="56" rx="6" fill="${COR.caixa}" stroke="${COR.v5}" stroke-width="2"/>`);
+ tx(955, y - 8, k + ' · relé ' + a, {a:'middle', s:11, w:700, c:COR.v5});
+ tx(886, y + 4, 'IN', {s:10, c:COR.mut});
+ tx(1024, y + 4, 'NA/COM →', {s:10, a:'end', c:'#ff9b9b'});
+ tx(886, y + 24, 'VCC', {s:9.5, c:COR.v33}); tx(920, y + 24, 'GND', {s:9.5, c:COR.gnd}); tx(956, y + 24, 'JD-VCC', {s:9.5, c:COR.v5});
+ fio([[893, y + 32], [893, y + 38]], COR.v33); fio([[928, y + 32], [928, y + 38]], COR.gnd); fio([[972, y + 32], [972, y + 38]], COR.v5);
+});
+
+// ---------- porta: optoacoplador em paralelo com a lâmpada de 127 V
+S.push(`<rect x="1100" y="604" width="350" height="206" rx="14" fill="#ff6b6b0a" stroke="#ff6b6b44" stroke-dasharray="6 5"/>`);
+tx(1440, 622, '⚠ 127 V — LÂMPADA (como de fábrica)', {a:'end', c:'#ff9b9b', w:700, s:11});
+pinoD(720, 'GPIO20 · porta'); fio([[780, 720], [980, 720]]);
+ponto(840, 720); resV(840, 676, 720, '10 k (opc.)', COR.v33); rede(840, 668, '3V3', COR.v33, 'd');
+ponto(910, 720); capV(910, 720, 762, '4,7 µF (opc.)'); terra(910, 762);
+S.push(`<rect x="980" y="700" width="80" height="90" rx="6" fill="${COR.caixa}" stroke="#c49bff" stroke-width="2"/>`);
+tx(1020, 696, 'PC817', {a:'middle', s:11, w:700, c:'#c49bff'});
+tx(986, 724, '4', {s:9.5, c:COR.mut}); tx(986, 774, '3', {s:9.5, c:COR.mut}); tx(1054, 724, '1', {s:9.5, a:'end', c:COR.mut}); tx(1054, 774, '2', {s:9.5, a:'end', c:COR.mut});
+// LED interno e transistor (esquemático)
+S.push(`<path d="M1032 735h16l-8 14z M1032 749h16" fill="none" stroke="#ffb547" stroke-width="1.6"/><path d="M1026 742l-8 0m3 -3l-3 3l3 3" stroke="#ffb547" stroke-width="1.2" fill="none"/><path d="M1006 730v30M1006 738l-10 -8M1006 752l-10 8" stroke="${COR.sig}" stroke-width="1.6" fill="none"/>`);
+fio([[980, 770], [950, 770], [950, 776]], COR.gnd); terra(950, 776);
+// lado de 127 V
+fio([[1060, 720], [1100, 720]], COR.fase); resH(1100, 1170, 720, '47k ½W', COR.fase); resH(1170, 1240, 720, '47k ½W', COR.fase); fio([[1240, 720], [1290, 720], [1290, 680], [1340, 680]], COR.fase);
+fio([[1060, 770], [1340, 770]], '#9aa7b4');
+ponto(1080, 720, COR.fase); ponto(1080, 770, '#9aa7b4');
+S.push(`<path d="M1080 720v16M1080 754v16M1072 744h16l-8 -10z M1072 736h16" fill="none" stroke="${COR.sig}" stroke-width="1.8"/>`);
+tx(1086, 795, '1N4148 (antiparalelo)', {s:9.5, c:COR.mut});
+// lâmpada
+fio([[1340, 680], [1340, 716]], COR.fase); S.push(`<circle cx="1340" cy="730" r="14" fill="#081321" stroke="#ffd27a" stroke-width="2"/><path d="M1330 720l20 20M1350 720l-20 20" stroke="#ffd27a" stroke-width="1.6"/>`);
+fio([[1340, 744], [1340, 770]], '#9aa7b4'); tx(1360, 734, 'lâmpada', {s:10.5}); tx(1360, 747, '127 V', {s:10, c:COR.mut});
+fio([[1340, 680], [1340, 650]], COR.fase); rede(1340, 645, 'marrom (fase)', COR.fase, 'd');
+ponto(1340, 770, '#9aa7b4'); tx(1300, 764, 'cinza', {s:10, c:'#9aa7b4', a:'end'});
+fio([[1340, 770], [1340, 802]], '#9aa7b4'); chave(1340, 1410, 802, '', '#9aa7b4'); fio([[1410, 802], [1422, 802]], COR.neutro); rede(1422, 802, 'azul', COR.neutro, 'd'); tx(1300, 805, 'interruptor das portas', {s:10, c:COR.mut, a:'end'});
+
+// ---------- cargas 127 V
+const BUS = 1150, NEU = 1420;
+// compressor
+ponto(BUS, 200, COR.fase); chave(BUS, 1215, 200, 'K1', COR.fase); fio([[1215, 200], [1232, 200]], COR.fase);
+S.push(`<rect x="1232" y="186" width="74" height="28" rx="4" fill="#081321" stroke="${COR.fase}" stroke-width="2"/>`); tx(1269, 198, 'partida PTC', {a:'middle', s:9.5}); tx(1269, 209, '+ protetor', {a:'middle', s:9.5});
+fio([[1306, 200], [1344, 200]], COR.fase); motor(1360, 200, 'Compressor'); fio([[1376, 200], [NEU, 200]], COR.neutro); ponto(NEU, 200, COR.neutro);
+// ventilador
+ponto(BUS, 280, COR.fase); chave(BUS, 1215, 280, 'K2', COR.fase); fio([[1215, 280], [1344, 280]], COR.fase); motor(1360, 280, 'Ventilador'); fio([[1376, 280], [NEU, 280]], COR.neutro); ponto(NEU, 280, COR.neutro);
+// resistência
+ponto(BUS, 360, COR.fase); chave(BUS, 1215, 360, 'K3', COR.fase); fusivel(1215, 1290, 360, 'termofusível'); resH(1290, 1390, 360, 'resistência ~60 Ω', COR.fase); fio([[1390, 360], [NEU, 360]], COR.neutro); ponto(NEU, 360, COR.neutro);
+// damper
+ponto(BUS, 450, COR.fase); chave(BUS, 1235, 450, 'came (no motor)', COR.fase); fio([[1235, 450], [1344, 450]], COR.fase); ponto(1280, 450, COR.fase);
+motor(1360, 450, 'Damper'); fio([[1376, 450], [NEU, 450]], COR.neutro);
+chave(BUS, 1215, 520, 'K4 (pulso 3 s)', COR.fase); fio([[1215, 520], [1280, 520], [1280, 450]], COR.fase); tx(1288, 500, 'fio do meio', {s:10, c:COR.mut});
+S.push(`<rect x="1130" y="540" width="300" height="34" rx="6" fill="#ff6b6b14"/>`); tx(1280, 555, 'Sem snubber RC no contato do K4', {a:'middle', s:10.5, c:'#ff9b9b'}); tx(1280, 568, '(a fuga mantém o motor do damper girando)', {a:'middle', s:10, c:COR.mut});
+// ligação pontilhada bobinas ↔ contatos
+S.push(`<path d="M1030 327C1090 327 1090 200 1180 200M1030 392C1095 392 1095 280 1180 280M1030 457C1100 457 1100 360 1180 360M1030 522C1080 522 1080 520 1180 520" fill="none" stroke="#f78fb355" stroke-width="1.2" stroke-dasharray="3 4"/>`);
+
+// títulos
+tx(40, 398, 'SENSORES NTC (2,7 kΩ @ 25 °C, β 3950)', {s:11, c:COR.mut, w:700});
+tx(40, 628, 'ENTRADAS', {s:11, c:COR.mut, w:700});
+tx(800, 632, 'PORTA (as duas) — opto em paralelo com a lâmpada', {s:11, c:COR.mut, w:700});
+tx(800, 646, 'porta aberta → lâmpada acesa → GPIO20 em LOW', {s:10, c:COR.mut});
+
+document.getElementById('esq').innerHTML = `<svg id="svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1460 820"><rect width="1460" height="820" fill="#081321"/>${S.join('')}</svg>`;
+
+async function copiar() {
+ try { await navigator.clipboard.writeText(document.getElementById('svg').outerHTML); event.target.textContent = '✓ Copiado' } catch (e) { event.target.textContent = 'Não foi possível copiar' }
+}
+function baixar() {
+ const b = new Blob([document.getElementById('svg').outerHTML], {type:'image/svg+xml'});
+ const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'esquema-geladeira-web.svg'; a.click();
+}
+</script>
+</body></html>

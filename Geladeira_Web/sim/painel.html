@@ -1,0 +1,73 @@
+<style>
+.simp{grid-column:1/-1;border-color:#6c8cff55;background:linear-gradient(135deg,rgba(108,140,255,.12),rgba(94,200,255,.05))}
+.simp .lin2{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.simp .seg{display:flex;background:rgba(0,0,0,.25);border-radius:12px;padding:3px;gap:2px}
+.simp .seg button{background:none;border:0;color:var(--mut);padding:8px 11px;border-radius:9px;font:600 13px inherit;font-family:inherit;cursor:pointer;transition:all .2s}
+.simp .seg button.on{background:var(--acc);color:#fff;box-shadow:0 4px 14px #6c8cff55}
+.simp .tg{padding:9px 13px;border-radius:12px;border:1px solid var(--bd);background:rgba(255,255,255,.05);color:var(--tx);font:600 13px inherit;font-family:inherit;cursor:pointer;transition:all .25s}
+.simp .tg.on{background:#ffb54733;border-color:#ffb547;color:#ffd79a}
+.simp .tg:active{transform:scale(.96)}
+.simp select,.simp input[type=range]{background:#081321;color:var(--tx);border:1px solid #24364b;border-radius:9px;padding:6px}
+.simp .grade{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:6px}
+.simp .bloco{background:rgba(0,0,0,.2);border-radius:14px;padding:12px}
+.simp .bloco h5{margin:0 0 8px;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--frio)}
+.simp .med{display:flex;justify-content:space-between;font-size:13px;padding:3px 0}.simp .med span{color:var(--mut)}
+.simp .bar{height:7px;border-radius:9px;background:rgba(255,255,255,.08);overflow:hidden;margin:2px 0 6px}
+.simp .bar i{display:block;height:100%;border-radius:9px;transition:width .4s}
+.simp table{width:100%;border-collapse:collapse;font-size:12.5px}
+.simp td,.simp th{padding:5px 4px;text-align:left;border-bottom:1px solid rgba(255,255,255,.06)}
+.simp th{color:var(--mut);font-weight:600}
+.simp .ruim{color:var(--err);font-weight:700}.simp .bom{color:var(--ok);font-weight:700}
+.simp .dica{font-size:12.5px;color:var(--mut);line-height:1.5}
+</style>
+<section class="card simp" id="simPainel">
+ <h2>🧪 Simulador — controle da física</h2>
+ <div class="lin2">
+  <button class="tg" id="sPlay">⏸ Pausar</button>
+  <div class="seg" id="sVel">
+   <button data-v="1">1×</button><button data-v="10">10×</button><button data-v="60" class="on">60×</button><button data-v="300">300×</button><button data-v="1200">1200×</button><button data-v="3600">3600×</button>
+  </div>
+  <button class="tg" data-pula="3600">+1 h</button><button class="tg" data-pula="28800">+8 h</button><button class="tg" data-pula="86400">+24 h</button>
+  <span class="dica" id="sRelogio"></span>
+ </div>
+ <div class="lin2">
+  <button class="tg" id="sPRf">🚪 Porta do refrigerador</button>
+  <button class="tg" id="sPFz">🚪 Porta do freezer</button>
+  <span class="dica">(um interruptor para as duas portas: qualquer uma acende a lâmpada e o controlador vê “porta aberta”)</span>
+  <button class="tg" id="sGelo">🧊 Gelo pronto</button>
+  <button class="tg" id="sDmp" title="Inverte a posição física do damper sem avisar o controlador">⇅ Desalinhar damper</button>
+ </div>
+ <div class="lin2">
+  <label class="dica">NTC freezer <select data-ntc="fz"><option>ok</option><option>aberto</option><option>curto</option></select></label>
+  <label class="dica">NTC refrigerador <select data-ntc="rf"><option>ok</option><option>aberto</option><option>curto</option></select></label>
+  <label class="dica">NTC evaporador <select data-ntc="ev"><option>ok</option><option>aberto</option><option>curto</option></select></label>
+ </div>
+ <div class="lin2">
+  <label class="dica">Ambiente <input type="range" id="sAmb" min="15" max="40" step="1" value="25"> <b id="sAmbV">25 °C</b></label>
+  <label class="dica">Umidade / uso <input type="range" id="sUmid" min="0.5" max="3" step="0.1" value="1"> <b id="sUmidV">1,0×</b></label>
+ </div>
+ <div class="lin2">
+  <button class="tg" id="sNovo">✅ Ajustes novos (10 °C + 3 min, 10 min de gotejamento)</button>
+  <button class="tg" id="sOrig">⚠️ Placa original (hipótese: 7 °C, sem extra, 2 min)</button>
+  <button class="tg" id="sQuente">🌡 Ligar com tudo quente</button>
+ </div>
+ <div class="grade">
+  <div class="bloco"><h5>Gelo no evaporador</h5>
+   <div class="med"><span>Metade de cima</span><b id="sGT">--</b></div><div class="bar"><i id="sGTb" style="background:#a6e3ff"></i></div>
+   <div class="med"><span>Metade de baixo</span><b id="sGB">--</b></div><div class="bar"><i id="sGBb" style="background:#a6e3ff"></i></div>
+   <div class="med"><span>Gelo no dreno</span><b id="sGD">--</b></div><div class="bar"><i id="sGDb" style="background:#ff5d73"></i></div>
+   <div class="med"><span>Fluxo de ar</span><b id="sFl">--</b></div><div class="bar"><i id="sFlb" style="background:#3ddc97"></i></div>
+  </div>
+  <div class="bloco"><h5>Água e temperaturas reais</h5>
+   <div class="med"><span>Água descendo pelo dreno</span><b id="sAg">--</b></div>
+   <div class="med"><span>Tanque sobre o compressor</span><b id="sTq">--</b></div>
+   <div class="med"><span>Evaporador cima / baixo</span><b id="sEv">--</b></div>
+   <div class="med"><span>Dreno</span><b id="sDr">--</b></div>
+   <div class="med"><span>Damper real / memória</span><b id="sDm">--</b></div>
+  </div>
+  <div class="bloco" style="grid-column:span 2;min-width:0"><h5>Degelos nesta simulação</h5>
+   <div style="overflow:auto"><table><thead><tr><th>Início</th><th>Duração</th><th>Fim por</th><th>Gelo antes</th><th>Sobrou embaixo</th></tr></thead><tbody id="sDg"><tr><td colspan="5" class="dica">Nenhum ainda — use 1200× ou “+8 h”.</td></tr></tbody></table></div>
+  </div>
+ </div>
+ <p class="dica" style="margin:10px 0 0">A página abaixo é a mesma interface do ESP32, falando com a lógica de controle portada para JavaScript. A física é simplificada: o NTC do evaporador fica na metade de cima, e a de baixo recebe menos calor da resistência e mais umidade, por isso o gelo se acumula embaixo quando o degelo termina cedo.</p>
+</section>
