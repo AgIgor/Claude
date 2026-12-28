@@ -32,3 +32,7 @@ AtalhosTeclado/AtalhosVolume.exe
 
 # Binario gerado pelo build.bat
 Comandos Windows/DesligarTimer.exe
+
+# Projetos com repositorio proprio
+Chat/
+GTA Map/
