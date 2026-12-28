@@ -81,10 +81,11 @@ namespace MonitorDesempenho
     {
         readonly AppCfg cfg;
         readonly Hub hub = new Hub();
+        readonly EnvioTablet tablet;
         readonly Overlay ov;
         readonly NotifyIcon bandeja;
         readonly ContextMenuStrip menu = new ContextMenuStrip();
-        readonly ToolStripMenuItem miVisivel, miMover, miOsd;
+        readonly ToolStripMenuItem miVisivel, miMover, miOsd, miTablet, miParear, miDesparear;
         Configuracoes janela;
         int pendente;
         bool saindo, osdLimpo;
@@ -92,15 +93,22 @@ namespace MonitorDesempenho
         public App()
         {
             cfg = AppCfg.Carregar();
-            hub.Intervalo = Limitar(cfg.Intervalo, 250, 5000);
+            tablet = new EnvioTablet(hub);
+            AplicarIntervalo();
 
             menu.Items.Add("Configurações…   Ctrl+Shift+F9", null, (s, e) => AbrirConfig());
             miVisivel = new ToolStripMenuItem("Mostrar overlay   Ctrl+Shift+F10", null, (s, e) => Atalho(2));
             miMover = new ToolStripMenuItem("Destravar para mover   Ctrl+Shift+F11", null, (s, e) => Atalho(3));
             miOsd = new ToolStripMenuItem("Mostrar dentro do jogo (RTSS)", null, (s, e) => { cfg.OsdRtss = !cfg.OsdRtss; Aplicar(); });
+            miTablet = new ToolStripMenuItem("Enviar para o tablet", null, (s, e) => { cfg.Tablet = !cfg.Tablet; Aplicar(); cfg.Salvar(); });
             menu.Items.Add(miVisivel);
             menu.Items.Add(miMover);
             menu.Items.Add(miOsd);
+            menu.Items.Add(miTablet);
+            miParear = new ToolStripMenuItem("Parear os botões do tablet…", null, (s, e) => Parear());
+            miDesparear = new ToolStripMenuItem("Remover pareamento do tablet", null, (s, e) => { tablet.Chave = null; cfg.TabletChave = ""; cfg.Salvar(); });
+            menu.Items.Add(miParear);
+            menu.Items.Add(miDesparear);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Sair", null, (s, e) => Sair());
             menu.Opening += (s, e) => AtualizarMenu();
@@ -126,8 +134,43 @@ namespace MonitorDesempenho
                 if (saindo || Interlocked.Exchange(ref pendente, 1) == 1) return;
                 try { ov.BeginInvoke((Action)Tick); } catch { pendente = 0; }
             };
+            tablet.Mudou += AplicarIntervalo;
+            tablet.CodigoPar += c => { try { ov.BeginInvoke((Action)(() => ConfirmarPar(c))); } catch { } };
+            tablet.Chave = Pareamento.Abrir(cfg.TabletChave);
+            ConfigurarTablet();
             hub.Iniciar();
             AplicarInicioWindows();
+        }
+
+        void ConfigurarTablet()
+        {
+            tablet.AlertaCpu = cfg.TabletAlertaCpu; tablet.AlertaGpu = cfg.TabletAlertaGpu;
+            tablet.Configurar(cfg.Tablet, cfg.TabletIp);
+        }
+
+        void Parear()
+        {
+            if (tablet.AceitaControle) { tablet.Parear(); return; }
+            MessageBox.Show(tablet.Conectado
+                ? "O app do tablet é de uma versão antiga. Instale a nova (Instalar.bat na pasta Galaxy Tab) e tente de novo."
+                : "O tablet não está conectado. Abra o Painel PC nele e tente de novo.",
+                "Parear o tablet", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+
+        void ConfirmarPar(string codigo)
+        {
+            bool sim = MessageBox.Show("O tablet mostra este código?\n\n        " + codigo.Insert(3, " ") +
+                "\n\nSe for igual, ele poderá mudar o volume, o microfone e a música deste PC.\nSe for diferente, escolha Não.",
+                "Parear o tablet", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            tablet.ResponderPar(sim);
+            if (sim) { cfg.TabletChave = Pareamento.Guardar(tablet.Chave); cfg.Salvar(); }
+        }
+
+        // com o tablet conectado, lê pelo menos duas vezes por segundo
+        void AplicarIntervalo()
+        {
+            int i = Limitar(cfg.Intervalo, 250, 5000);
+            hub.Intervalo = tablet.Conectado ? Math.Min(i, EnvioTablet.IntervaloMs) : i;
         }
 
         static int Limitar(int v, int a, int b) { return Math.Max(a, Math.Min(b, v)); }
@@ -188,12 +231,17 @@ namespace MonitorDesempenho
             miMover.Checked = !cfg.Travado;
             miOsd.Checked = cfg.OsdRtss;
             miOsd.Enabled = hub.Rtss.Ativa || cfg.OsdRtss;
+            miTablet.Checked = cfg.Tablet;
+            miParear.Enabled = cfg.Tablet;
+            miDesparear.Visible = tablet.Chave != null;
+            miTablet.Text = "Enviar para o tablet" + (cfg.Tablet ? "   (" + tablet.Estado + ")" : "");
         }
 
         // aplica mudanças feitas no menu, atalhos ou na janela de configurações
         void Aplicar()
         {
-            hub.Intervalo = Limitar(cfg.Intervalo, 250, 5000);
+            AplicarIntervalo();
+            ConfigurarTablet();
             ov.AplicarTravado();
             if (!cfg.OsdRtss) lock (hub.Trava) hub.Rtss.LimparOsd();
             AplicarInicioWindows();
@@ -245,7 +293,7 @@ namespace MonitorDesempenho
 
                 if (hub.Rtss.Ativa) add("rtss.fps", "FPS", Modo.Mini, fps, 0);
                 add("win.cpu", "CPU", Modo.Grafico, cpu, 0);
-                string tempCpu = AcharTempCpu();
+                string tempCpu = hub.AcharTempCpu();
                 if (tempCpu != null) add(tempCpu, "CPU temp", Modo.Numero, cpu, 85);
                 add("win.cpu.clock", "CPU clock", Modo.Numero, cpu, 0);
                 add("nv0.uso", "GPU", Modo.Grafico, gpu, 0);
@@ -256,7 +304,7 @@ namespace MonitorDesempenho
                 else
                 {
                     // algumas placas não informam a potência pelo NVML; o HWiNFO costuma ter
-                    string hwPot = AcharHwinfo(5, "gpu", new[] { "gpu power", "potência (total)", "power (total)", "board power" });
+                    string hwPot = hub.AcharPotGpu();
                     if (hwPot != null) add(hwPot, "GPU potência", Modo.Numero, gpu, 0);
                 }
                 add("nv0.vram", "VRAM", Modo.Mini, gpu, 0);
@@ -269,34 +317,12 @@ namespace MonitorDesempenho
             cfg.Salvar();
         }
 
-        // temperatura da CPU vinda do HWiNFO (o Windows sozinho não informa)
-        string AcharTempCpu()
-        {
-            return AcharHwinfo(1, "cpu", new[] { "cpu package", "pacote da cpu", "pacote de cpu", "pacote do cpu", "cpu (tctl" })
-                ?? AcharHwinfo(1, "cpu", new[] { "core max", "núcleo máx", "nucleo max", "máx. do núcleo" });
-        }
-
-        // procura no HWiNFO uma leitura do tipo dado, num sensor cujo nome contém "grupo",
-        // com rótulo contendo um dos textos (inglês ou português)
-        string AcharHwinfo(int tipo, string grupo, string[] rotulos)
-        {
-            foreach (var r in rotulos)
-                foreach (var f in hub.Fontes)
-                {
-                    if (!(f is FonteHwinfo)) continue;
-                    foreach (var s in f.Sensores)
-                        if (s.Tipo == tipo && s.Valido && s.Grupo.ToLowerInvariant().Contains(grupo) &&
-                            s.Nome.ToLowerInvariant().Contains(r))
-                            return s.Id;
-                }
-            return null;
-        }
-
         void Sair()
         {
             saindo = true;
             cfg.Salvar();
             try { lock (hub.Trava) hub.Rtss.LimparOsd(); } catch { }
+            tablet.Parar();
             hub.Parar();
             bandeja.Visible = false;
             bandeja.Dispose();

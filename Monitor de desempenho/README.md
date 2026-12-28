@@ -43,6 +43,12 @@ cheia **exclusiva**, nenhuma janela comum consegue ficar por cima: ligue
 desenhados pelo RivaTuner dentro do jogo, como no Afterburner. Ali eles aparecem só como
 números.
 
+## Tablet como segunda tela
+
+Com **Enviar para o tablet** marcado (menu do ícone ou aba Geral), as leituras vão pela rede
+local para o app Painel PC (`../Galaxy Tab`). Enquanto o tablet está conectado, a leitura é
+feita pelo menos duas vezes por segundo.
+
 ## Compilar
 
 Rode `compilar.bat`. Ele usa o compilador do .NET Framework 4 que já vem no Windows e

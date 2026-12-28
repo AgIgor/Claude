@@ -657,6 +657,42 @@ namespace MonitorDesempenho
             return id != null && PorId.TryGetValue(id, out s) ? s : null;
         }
 
+        // temperatura da CPU vinda do HWiNFO (o Windows sozinho não informa)
+        public string AcharTempCpu()
+        {
+            return AcharHwinfo(1, "cpu", new[] { "cpu package", "pacote da cpu", "pacote de cpu", "pacote do cpu", "cpu (tctl" })
+                ?? AcharHwinfo(1, "cpu", new[] { "core max", "núcleo máx", "nucleo max", "máx. do núcleo" });
+        }
+
+        public string AcharPotCpu()
+        {
+            return AcharHwinfo(5, "cpu", new[] { "cpu package power", "potência do pacote da cpu", "potência do pacote", "potência total da cpu", "cpu ppt" });
+        }
+
+        // algumas placas não informam a potência pelo NVML; o HWiNFO costuma ter
+        public string AcharPotGpu()
+        {
+            var nv = Achar("nv0.pot");
+            if (nv != null && nv.Valido) return nv.Id;
+            return AcharHwinfo(5, "gpu", new[] { "gpu power", "potência (total)", "power (total)", "board power" });
+        }
+
+        // procura no HWiNFO uma leitura do tipo dado, num sensor cujo nome contém "grupo",
+        // com rótulo contendo um dos textos (inglês ou português)
+        string AcharHwinfo(int tipo, string grupo, string[] rotulos)
+        {
+            foreach (var r in rotulos)
+                foreach (var f in Fontes)
+                {
+                    if (!(f is FonteHwinfo)) continue;
+                    foreach (var s in f.Sensores)
+                        if (s.Tipo == tipo && s.Valido && s.Grupo.ToLowerInvariant().Contains(grupo) &&
+                            s.Nome.ToLowerInvariant().Contains(r))
+                            return s.Id;
+                }
+            return null;
+        }
+
         public void Iniciar()
         {
             rodando = true;

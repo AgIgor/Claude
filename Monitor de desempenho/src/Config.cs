@@ -136,6 +136,7 @@ namespace MonitorDesempenho
             Margem = 12;
             X = 40; Y = 40;
             Intervalo = 1000;
+            TabletAlertaCpu = 85; TabletAlertaGpu = 80;
             Travado = true;
             Visivel = true;
             Modulos = new List<ModuloCfg>();
@@ -198,6 +199,20 @@ namespace MonitorDesempenho
 
         [Category("Comportamento"), DisplayName("Iniciar com o Windows")]
         public bool IniciarComWindows { get; set; }
+
+        [Category("Tablet"), DisplayName("Enviar para o tablet"), Description("Manda as leituras para o app Painel PC pela rede local.")]
+        public bool Tablet { get; set; }
+
+        [Category("Tablet"), DisplayName("Endereço do tablet"), Description("Vazio = procura sozinho na rede. O IP aparece na tela do app.")]
+        public string TabletIp { get; set; }
+
+        [Category("Tablet"), DisplayName("Alerta da CPU (°C)"), Description("O tablet pisca a partir desta temperatura. 0 = desligado.")]
+        public int TabletAlertaCpu { get; set; }
+
+        [Category("Tablet"), DisplayName("Alerta da GPU (°C)"), Description("O tablet pisca a partir desta temperatura. 0 = desligado.")]
+        public int TabletAlertaGpu { get; set; }
+
+        [Browsable(false)] public string TabletChave { get; set; }
 
         [Browsable(false)] public bool Inicializado { get; set; }
         [Browsable(false)] public List<ModuloCfg> Modulos { get; set; }
