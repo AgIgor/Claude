@@ -39,6 +39,8 @@ final class Controle {
     private void usa(byte[] k) throws Exception { chave = k; kid = mac(k, "id").substring(0, 12); }
 
     String codigo() { return codigo; }
+    /** Já foi pareado alguma vez; com outro PC conectado, os botões continuam bloqueados. */
+    synchronized boolean temChave() { return chave != null && (kidPc.length() == 0 || kid.equals(kidPc)); }
     synchronized boolean pareado() { return chave != null && kid.equals(kidPc) && desafio.length() > 0; }
 
     synchronized void sessao(String kidDoPc, String novoDesafio) {

@@ -458,8 +458,9 @@ final class PainelView extends View {
         p.setColor(mistura(0xFF5A1512, 0xFFFF4A3D, f));
         k.drawRect(0, 0, L, 8, p); k.drawRect(0, A - 8, L, A, p); k.drawRect(0, 0, 8, A, p); k.drawRect(L - 8, 0, L, A, p);
         String s = x.cpuA > 0 && x.cpuT >= x.cpuA ? "CPU muito quente: " + num(x.cpuT, 0) + "°" : "GPU muito quente: " + num(x.gpuT, 0) + "°";
-        p.setColor(0xFFC62B20); ret.set(352, 344, 672, 384); k.drawRoundRect(ret, 10, 10, p);
-        texto(k, s, L / 2f, 372, 23, 0xFFFFFFFF, cond, Paint.Align.CENTER);
+        float y = pagina == 0 ? 344 : 544;   // fora da tela principal, embaixo dos cartões
+        p.setColor(0xFFC62B20); ret.set(352, y, 672, y + 40); k.drawRoundRect(ret, 10, 10, p);
+        texto(k, s, L / 2f, y + 28, 23, 0xFFFFFFFF, cond, Paint.Align.CENTER);
     }
 
     private void codigo(Canvas k, String c) {
@@ -567,7 +568,7 @@ final class PainelView extends View {
         opcao(k, 2, "Alerta de temperatura", "A borda pisca em vermelho. Os limites ficam no Monitor, no PC.", alertas);
         boolean con = temDados() && !demo;
         texto(k, (ip == null ? "Sem rede" : "Este tablet: " + ip) + "   ·   " + (demo ? "demonstração" : con ? "PC conectado" : "sem o PC") + "   ·   "
-            + (controle.pareado() ? "botões pareados" : "botões não pareados") + "   ·   versão " + VERSAO, 34, 470, 21, FRACO, cond, Paint.Align.LEFT);
+            + (controle.temChave() ? "botões pareados" : "botões não pareados") + "   ·   versão " + VERSAO, 34, 470, 21, FRACO, cond, Paint.Align.LEFT);
         texto(k, "Toque longo em qualquer tela mostra os quadros por segundo.", 34, 506, 21, FRACO, cond, Paint.Align.LEFT);
     }
     static String VERSAO = "";

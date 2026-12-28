@@ -49,6 +49,10 @@ Com **Enviar para o tablet** marcado (menu do ícone ou aba Geral), as leituras 
 local para o app Painel PC (`../Galaxy Tab`). Enquanto o tablet está conectado, a leitura é
 feita pelo menos duas vezes por segundo.
 
+Para usar os botões do tablet (volume, microfone, música), escolha **Parear os botões do
+tablet…** no menu do ícone e confira se o código é igual nos dois. Sem isso o tablet só mostra.
+Os limites do alerta de temperatura ficam em Configurações > Geral > Tablet.
+
 ## Compilar
 
 Rode `compilar.bat`. Ele usa o compilador do .NET Framework 4 que já vem no Windows e
