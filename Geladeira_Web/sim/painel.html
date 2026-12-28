@@ -35,15 +35,17 @@
   <button class="tg" id="sPFz">🚪 Porta do freezer</button>
   <span class="dica">(um interruptor para as duas portas: qualquer uma acende a lâmpada e o controlador vê “porta aberta”)</span>
   <button class="tg" id="sGelo">🧊 Gelo pronto</button>
-  <button class="tg" id="sDmp" title="Inverte a posição física do damper sem avisar o controlador">⇅ Desalinhar damper</button>
+  <button class="tg" id="sDmp" title="Simula o fio vermelho (chave de posição) solto: a chave fica sempre aberta">⚠ Soltar fio da chave do damper</button>
+  <button class="tg" id="sDmpInv" title="A chave fecha com o damper fechado (o controlador começa lendo ao contrário e deve descobrir pela temperatura)">⇅ Chave do damper ao contrário</button>
  </div>
  <div class="lin2">
   <label class="dica">NTC freezer <select data-ntc="fz"><option>ok</option><option>aberto</option><option>curto</option></select></label>
   <label class="dica">NTC refrigerador <select data-ntc="rf"><option>ok</option><option>aberto</option><option>curto</option></select></label>
   <label class="dica">NTC evaporador <select data-ntc="ev"><option>ok</option><option>aberto</option><option>curto</option></select></label>
+  <label class="dica">NTC ambiente <select data-ntc="amb"><option>ok</option><option>aberto</option><option>curto</option></select></label>
  </div>
  <div class="lin2">
-  <label class="dica">Ambiente <input type="range" id="sAmb" min="15" max="40" step="1" value="25"> <b id="sAmbV">25 °C</b></label>
+  <label class="dica">Ambiente <input type="range" id="sAmb" min="10" max="48" step="1" value="25"> <b id="sAmbV">25 °C</b></label>
   <label class="dica">Umidade / uso <input type="range" id="sUmid" min="0.5" max="3" step="0.1" value="1"> <b id="sUmidV">1,0×</b></label>
  </div>
  <div class="lin2">
@@ -63,7 +65,7 @@
    <div class="med"><span>Tanque sobre o compressor</span><b id="sTq">--</b></div>
    <div class="med"><span>Evaporador cima / baixo</span><b id="sEv">--</b></div>
    <div class="med"><span>Dreno</span><b id="sDr">--</b></div>
-   <div class="med"><span>Damper real / memória</span><b id="sDm">--</b></div>
+   <div class="med"><span>Damper real / lido na chave</span><b id="sDm">--</b></div>
   </div>
   <div class="bloco" style="grid-column:span 2;min-width:0"><h5>Degelos nesta simulação</h5>
    <div style="overflow:auto"><table><thead><tr><th>Início</th><th>Duração</th><th>Fim por</th><th>Gelo antes</th><th>Sobrou embaixo</th></tr></thead><tbody id="sDg"><tr><td colspan="5" class="dica">Nenhum ainda — use 1200× ou “+8 h”.</td></tr></tbody></table></div>

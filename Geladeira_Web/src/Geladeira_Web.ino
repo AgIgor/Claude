@@ -31,10 +31,14 @@
                      ├──[5k1]── GND
                      └──[100 nF]── GND
      GPIO0 = NTC freezer (ar)   GPIO1 = NTC refrigerador   GPIO3 = NTC evaporador
+     GPIO2 = NTC AMBIENTE (opcional; fora da geladeira, longe do compressor e do
+             sol). Igual aos outros: 2,7 kΩ/β 3950 com 5k1 + 100 nF ao GND.
+             GPIO2 é pino de strapping: com o divisor ele fica entre 1 e 2 V no
+             boot, o que não atrapalha o boot normal nem a gravação pela USB/OTA.
 
    ENTRADAS (pull-up interno; LOW = ativo):
-     GPIO4  = bandeja de gelo pronto (contato seco ao GND; 1 kΩ em série + 100 nF)
-     GPIO20 = PORTA (uma entrada para as duas portas). Lida pelo sinal de 127 V
+     GPIO20 = bandeja de gelo pronto (contato seco ao GND; 1 kΩ em série + 100 nF)
+     GPIO21 = PORTA (uma entrada para as duas portas). Lida pelo sinal de 127 V
               da lâmpada, através de um optoacoplador:
 
         lâmpada do refrigerador (127 V), em série com o interruptor das portas:
@@ -44,10 +48,10 @@
           marrom ──[47k ½W]──[47k ½W]──┬──► ânodo LED PC817 (pino 1)
                                        │    1N4148 em antiparalelo com o LED
           cinza  ──────────────────────┴──► cátodo LED PC817 (pino 2)
-          PC817 coletor (pino 4) ──► GPIO20 (10k ao 3V3 + 4,7 µF ao GND, opcionais)
+          PC817 coletor (pino 4) ──► GPIO21 (10k ao 3V3 + 4,7 µF ao GND, opcionais)
           PC817 emissor (pino 3) ──► GND
         Porta aberta → interruptor fecha → lâmpada e LED recebem 127 V →
-        GPIO20 em LOW. Os pulsos de 60 Hz são segurados por 40 ms no firmware.
+        GPIO21 em LOW. Os pulsos de 60 Hz são segurados por 40 ms no firmware.
         (Com PC814/LTV814, de entrada AC, dispensa o 1N4148.)
 
    SAÍDAS (módulos de relé — ATIVOS EM HIGH por padrão: pino em 0 V = desligado;
@@ -56,22 +60,44 @@
      GPIO5  → IN módulo relé 30 A → COMPRESSOR
      GPIO6  → IN módulo relé 10 A → VENTILADOR do evaporador
      GPIO7  → IN módulo relé 10 A → RESISTÊNCIA de degelo (~60 Ω, ~270 W)
-     GPIO10 → IN módulo relé 10 A → PULSO do damper
+     GPIO10 → IN módulo relé 10 A → MOTOR do damper (fio preto ao neutro)
      Os pinos são postos no nível "desligado" antes de virarem saída.
      Se os relés ficarem SEMPRE LIGADOS: (1) confira se o VCC do módulo está
      no 3V3 (com VCC em 5 V, os 3,3 V do pino não apagam o LED do opto);
      (2) se o módulo for ativo em HIGH (jumper H/L), mude "Relés acionam com"
      para 1 na página.
-     GPIO8, GPIO21: livres (sem saída de luz; a lâmpada fica no interruptor).
+     GPIO8: livre (sem saída de luz; a lâmpada fica no interruptor).
 
-   DAMPER (motor 127 V com came):
-     fase ──► came ──► motor ──► neutro       (ligação original)
-     fio do meio (came↔motor) ◄── NA do relé de pulso ◄── fase
-     Um pulso tira o motor da parada; o came leva até a próxima parada.
-     Cada pulso alterna aberto/fechado. NÃO há sinal de posição.
-     NUNCA ponha snubber RC sobre o contato desse relé: a fuga mantém o motor girando.
+   DAMPER (motor 127 V + chave de posição no came) — ligação original:
+     azul (FASE) ──┬──► motor ──► preto ──► placa (fecha ao neutro = motor gira)
+                   └──► chave de posição ──► vermelho ──► placa (entrada de sinal)
+     O motor gira enquanto o relé liga o preto ao neutro:
+          neutro ──► COM do relé (GPIO10), NA ──► preto
+     A chave muda de estado a cada meia volta do came (aberto ↔ fechado).
+     Leitura do vermelho: outro PC817, igual ao da porta, entre vermelho e neutro:
+          vermelho ──[47k ½W]──[47k ½W]──► PC817 pino 1   (1N4148 antiparalelo)
+          neutro ──────────────────────► PC817 pino 2
+          PC817 pino 4 ──► GPIO4 (10k ao 3V3 + 4,7 µF ao GND, opcionais)
+          PC817 pino 3 ──► GND
+     Chave fechada → GPIO4 em LOW. O firmware liga o motor e para quando a
+     chave indica a posição pedida; se não chegar em "Damper: tempo máximo
+     girando" (30 s), desliga, acusa FALHA e tenta de novo em 10 min.
+     Não se sabe de fábrica se a chave fecha com o damper aberto ou fechado:
+     com "Damper: descobrir o sentido..." = 1 o firmware descobre sozinho pela
+     temperatura do refrigerador (ver dmpAprender) e corrige o ajuste.
+     O azul é FASE mesmo com o motor parado: desligue a tomada antes de mexer.
 
-   Não usar GPIO2 e GPIO9 (strapping) como entrada.
+   Não usar GPIO9 (strapping, botão BOOT) como entrada.
+
+   AMBIENTE (com "Ambiente: ajuste automático" = 1 e o NTC lido):
+     - degelo a cada (horas de compressor) × 1,2 com 20 °C ou menos, × 0,8 com
+       30 °C ou mais (ar quente e úmido forma mais gelo), linear no meio;
+     - mínimo desligado +0 a +2 min entre 28 e 32 °C (mais tempo para as
+       pressões se igualarem com o condensador quente);
+     - alerta acima de 43 °C (limite da classe climática T).
+   API para outros aparelhos (sem senha se "API de temperaturas aberta" = 1):
+     GET /api/temperaturas            → {"amb":24.3,"fz":-18.1,"rf":4.0,"ev":-21.5,...}
+     GET /api/temperatura?s=amb       → 24.3   (texto; s = amb, fz, rf ou ev)
 
   ---------------------------------------------------------------------------
    LÓGICA
@@ -127,12 +153,14 @@
 #define PIN_NTC_FZ     0
 #define PIN_NTC_RF     1
 #define PIN_NTC_EV     3
-#define PIN_GELO       4
-#define PIN_PORTA     20   // as duas portas (optoacoplador)
+#define PIN_NTC_AMB    2   // ambiente (opcional)
+#define PIN_GELO      20
+#define PIN_PORTA     21   // as duas portas (optoacoplador)
 #define PIN_COMP       5
 #define PIN_FAN        6
 #define PIN_RES        7
-#define PIN_DAMPER    10
+#define PIN_DAMPER    10   // motor do damper (relé no fio preto)
+#define PIN_DMP_POS    4   // chave de posição do damper (fio vermelho, optoacoplador)
 
 // Polaridade dos relés: configurável na página ("Relés acionam com").
 //   1 = HIGH (padrão: os módulos desta geladeira acionam com 3,3 V no IN)
@@ -142,7 +170,7 @@
 #define AP_SSID   "Geladeira-Setup"
 #define AP_SENHA  "geladeira123"
 #define HOSTNAME  "geladeira"
-#define VERSAO    "1.1.0"
+#define VERSAO    "1.4.0"
 // Potência do Wi-Fi. O Super Mini não funciona em 19,5 dBm (padrão).
 // Se a rede ainda não aparecer, tente WIFI_POWER_5dBm.
 #define WIFI_TX   WIFI_POWER_8_5dBm
@@ -153,9 +181,11 @@ static const uint32_t RF_FALHA_JANELA_S  = 30UL * 60;   // sem NTC do refrigerad
 static const uint32_t RF_FALHA_ABERTO_S  = 10UL * 60;   //   10 min a cada 30 min
 static const uint32_t DELTA_TEMPO_S      = 20UL * 60;   // diferença mantida por 20 min
 static const uint32_t DELTA_MIN_ENTRE_S  = 4UL * 3600;  // no mínimo 4 h entre degelos
-static const uint32_t DMP_VIGIA_MS       = 30UL * 60000;// correção do damper: janela de 30 min
-static const float    DMP_VIGIA_QUEDA    = 0.3f;        //   queda mínima esperada
-static const uint32_t DMP_CORR_MIN_MS    = 2UL * 3600000;// no máximo a cada 2 h
+static const uint32_t DMP_REPETE_MS      = 10UL * 60000;// damper em falha: nova tentativa a cada 10 min
+static const uint32_t DMP_OBS_MS         = 20UL * 60000;// aprendizado: janela de observação com o damper "aberto"
+static const float    DMP_OBS_BOM        = 0.5f;        //   refrigerador caiu ≥ 0,5 °C → sentido certo
+static const float    DMP_OBS_RUIM       = 0.2f;        //   caiu < 0,2 °C → indício de sentido trocado
+static const float    DMP_OBS_FECH       = 1.0f;        //   "fechado" e caiu ≥ 1 °C abaixo do alvo → trocado
 static const uint32_t DEBOUNCE_MS        = 50;
 static const int      LOG_N              = 25;
 
@@ -167,10 +197,11 @@ enum {
   P_FZ_SET, P_FZ_HIST, P_RF_SET, P_RF_HIST, P_MIN_OFF, P_MIN_ON,
   P_DG_HORAS, P_DG_MAXH, P_DG_FIM, P_DG_EXTRA, P_DG_MAX, P_DG_SEG, P_DG_SEMSENS, P_DG_DELTA,
   P_GOTEJ, P_FAN_EVAP, P_FAN_MAX,
-  P_DMP_PULSO, P_DMP_ESPERA, P_DMP_AUTO,
+  P_DMP_MAX, P_DMP_ESPERA, P_DMP_INV, P_DMP_AUTO,
   P_PORTA_FAN, P_PORTA_ALERTA,
   P_R25, P_BETA, P_RSERIE, P_VCC, P_OFF_FZ, P_OFF_RF, P_OFF_EV, P_FILTRO,
   P_PORTA_INV, P_GELO_INV, P_RELE_HIGH, P_ESP_LIGAR, P_PORTA_ON,
+  P_AMB_ON, P_AMB_AUTO, P_AMB_R25, P_AMB_BETA, P_AMB_RS, P_OFF_AMB, P_API_ABERTA,
   P_N
 };
 
@@ -192,9 +223,10 @@ Param P[P_N] = {
   {"gotej",   "Gotejamento",                               "min", 10,  2,   20,  1},
   {"fanEvap", "Ventilador volta com evaporador abaixo de", "°C", -5,   -15, 0,   0.5},
   {"fanMax",  "Ventilador volta no máximo após",           "min", 5,   1,   15,  1},
-  {"dmpPul",  "Damper: duração do pulso",                  "s",  3,    1,   10,  0.5},
-  {"dmpEsp",  "Damper: espera entre movimentos",           "s",  40,   10,  120, 1},
-  {"dmpAuto", "Damper: correção automática (1=sim)",       "",   1,    0,   1,   1},
+  {"dmpMax",  "Damper: tempo máximo girando",              "s",  30,   5,   120, 1},
+  {"dmpEsp",  "Damper: espera entre movimentos",           "s",  20,   5,   120, 1},
+  {"dmpInv",  "Damper: chave fechada = aberto (1) / fechado (0)","",1, 0,   1,   1},
+  {"dmpAuto", "Damper: descobrir o sentido da chave pela temperatura (1=sim)","",1,0,1,1},
   {"portaFan","Ventilador parado c/ porta aberta","min", 2, 0,   5,   0.5},
   {"portaAl", "Alerta de porta aberta após",               "min", 2,   1,   10,  1},
   {"r25",     "NTC: resistência a 25 °C",                  "Ω",  2700, 1000,50000,10},
@@ -210,6 +242,13 @@ Param P[P_N] = {
   {"releHigh","Relés acionam com HIGH (1) / LOW (0)",      "",   1,    0,   1,   1},
   {"espLig",  "Compressor: espera ao energizar",           "min", 5,   0,   15,  0.5},
   {"portaOn", "Ler sensor de porta (1=sim, 0=desligado)",  "",   1,    0,   1,   1},
+  {"ambOn",   "NTC ambiente instalado (1=sim)",            "",   1,    0,   1,   1},
+  {"ambAuto", "Ambiente: ajuste automático (1=sim)",       "",   1,    0,   1,   1},
+  {"ambR25",  "NTC ambiente: resistência a 25 °C",         "Ω",  2700, 1000,100000,10},
+  {"ambBeta", "NTC ambiente: Beta",                        "",   3950, 2500,5000,1},
+  {"ambRs",   "NTC ambiente: resistor do divisor",         "Ω",  5100, 1000,100000,10},
+  {"offAmb",  "Correção NTC ambiente",                     "°C", 0,    -5,  5,   0.1},
+  {"apiAb",   "API de temperaturas aberta, sem senha (1=sim)","", 1,   0,   1,   1},
 };
 
 #define CFG(i) (P[i].v)
@@ -255,15 +294,16 @@ void logEvt(const char* fmt, ...) {
 //  SENSORES NTC
 // ===================================================================
 
-Sensor sFz("freezer", PIN_NTC_FZ, P_OFF_FZ);
-Sensor sRf("refrigerador", PIN_NTC_RF, P_OFF_RF);
-Sensor sEv("evaporador", PIN_NTC_EV, P_OFF_EV);
+Sensor sFz("freezer", PIN_NTC_FZ, P_OFF_FZ, P_RSERIE, P_R25, P_BETA);
+Sensor sRf("refrigerador", PIN_NTC_RF, P_OFF_RF, P_RSERIE, P_R25, P_BETA);
+Sensor sEv("evaporador", PIN_NTC_EV, P_OFF_EV, P_RSERIE, P_R25, P_BETA);
+Sensor sAmb("ambiente", PIN_NTC_AMB, P_OFF_AMB, P_AMB_RS, P_AMB_R25, P_AMB_BETA);
 
 // Converte a tensão do divisor em °C (equação Beta). NTC no 3V3, resistor ao GND:
 //   V = Vcc · Rs / (Rntc + Rs)  →  Rntc = Rs · (Vcc − V) / V
-float ntcParaC(float mv) {
-  float r = CFG(P_RSERIE) * (CFG(P_VCC) - mv) / mv;
-  float invT = 1.0f / 298.15f + logf(r / CFG(P_R25)) / CFG(P_BETA);
+float ntcParaC(const Sensor& s, float mv) {
+  float r = CFG(s.rsIdx) * (CFG(P_VCC) - mv) / mv;
+  float invT = 1.0f / 298.15f + logf(r / CFG(s.r25Idx)) / CFG(s.betaIdx);
   return 1.0f / invT - 273.15f;
 }
 
@@ -280,7 +320,7 @@ void lerSensor(Sensor& s) {
   if (s.mv < 40)             { ruim = true; motivo = "aberto"; }
   else if (s.mv >= 2900)     { ruim = true; motivo = "em curto"; }
   else {
-    t = ntcParaC(s.mv) + CFG(s.offIdx);
+    t = ntcParaC(s, s.mv) + CFG(s.offIdx);
     if (t < -45)      { ruim = true; motivo = "aberto"; }
     else if (t > 60)  { ruim = true; motivo = "em curto"; }
   }
@@ -308,7 +348,7 @@ void lerSensor(Sensor& s) {
 // ===================================================================
 //  ENTRADAS COM DEBOUNCE
 // ===================================================================
-Entrada eGelo(PIN_GELO), ePorta(PIN_PORTA);
+Entrada eGelo(PIN_GELO), ePorta(PIN_PORTA), eDmp(PIN_DMP_POS);
 
 // Detector de tensão AC (optoacoplador) na porta: muitos módulos dão pulsos de
 // 60 Hz em vez de nível contínuo. Um LOW visto nos últimos 40 ms conta como
@@ -357,15 +397,22 @@ float ultTmax = NAN;
 String ultMotivo = "—", ultInicio = "—";
 
 // Damper
-bool dmpAberto = false;          // posição memorizada
-bool dmpAlvo = false;
-bool dmpPulsando = false;
-uint32_t dmpPulsoIni = 0, dmpUltMov = 0;
+bool dmpAberto = false;          // posição lida na chave do came
+bool dmpAlvo = false;            // posição pedida pelo controle
+bool dmpGirando = false;         // relé do motor ligado
+bool dmpMeta = false;            // posição buscada no movimento atual
+uint32_t dmpIni = 0, dmpUltMov = 0;
 bool dmpTeste = false;
-bool dmpVigia = false;
-uint32_t dmpVigiaIni = 0, dmpUltCorr = 0;
-bool dmpJaCorrigiu = false;
-float dmpVigiaT = 0;
+bool dmpFalha = false;           // não chegou à posição no tempo máximo
+// Aprendizado do sentido da chave (ver dmpAprender)
+bool dmpObs = false;             // observando uma janela
+bool dmpObsAberto = false;       // posição lida durante a janela
+uint32_t dmpObsIni = 0;
+float dmpObsRf = 0;
+uint8_t dmpRuins = 0;            // janelas seguidas sem o refrigerador esfriar
+bool dmpConfirmado = false;      // já viu o refrigerador esfriar com o damper "aberto"
+bool dmpTrocou = false;          // já inverteu o sentido sozinho (só uma vez até confirmar)
+bool dmpAlerta = false;          // não esfria em nenhum dos sentidos
 
 // Portas / luz
 bool porta = false, gelo = false;   // porta = qualquer uma das duas
@@ -386,11 +433,11 @@ uint8_t nivelRele(bool ligado) {
 void aplicarSaidas() {
   // Intertravamento: resistência e compressor/ventilador nunca juntos.
   if (res) { comp = false; fan = false; }
-  if (otaAtivo) { comp = fan = res = dmpPulsando = false; }
+  if (otaAtivo) { comp = fan = res = dmpGirando = false; }
   digitalWrite(PIN_COMP, nivelRele(comp));
   digitalWrite(PIN_FAN,  nivelRele(fan));
   digitalWrite(PIN_RES,  nivelRele(res));
-  digitalWrite(PIN_DAMPER, nivelRele(dmpPulsando));
+  digitalWrite(PIN_DAMPER, nivelRele(dmpGirando));
 }
 
 uint32_t compTempoNoEstado(uint32_t agora) { return agora - compMudou; }
@@ -400,11 +447,27 @@ uint32_t compTempoNoEstado(uint32_t agora) { return agora - compMudou; }
 uint32_t bootEsperaAte = 0;   // millis até quando o compressor não pode ligar
 bool esperandoBoot(uint32_t agora) { return (int32_t)(bootEsperaAte - agora) > 0; }
 
+// ------------------------------------------------------------ ambiente
+bool ambUsado() { return CFG(P_AMB_ON) > 0.5f && sAmb.ok; }
+bool ambAjusta() { return CFG(P_AMB_AUTO) > 0.5f && ambUsado(); }
+// Degelo: × 1,2 com ≤ 20 °C, × 0,8 com ≥ 30 °C, linear no meio.
+float fatorDegelo() {
+  if (!ambAjusta()) return 1;
+  return constrain(1.2f - 0.04f * (sAmb.t - 20), 0.8f, 1.2f);
+}
+float dgHorasEf() { return CFG(P_DG_HORAS) * fatorDegelo(); }
+// Mínimo desligado: +0 a +2 min entre 28 e 32 °C.
+float minOffEf() {
+  if (!ambAjusta()) return CFG(P_MIN_OFF);
+  return CFG(P_MIN_OFF) + constrain((sAmb.t - 28) * 0.5f, 0.0f, 2.0f);
+}
+bool alertaAmb = false;
+
 // Liga/desliga o compressor respeitando os tempos mínimos. Retorna o estado real.
 bool pedirCompressor(bool quer, uint32_t agora) {
   if (quer == comp) return comp;
   uint32_t dt = compTempoNoEstado(agora);
-  if (quer && dt < CFG(P_MIN_OFF) * 60000UL) return comp;
+  if (quer && dt < minOffEf() * 60000UL) return comp;
   if (quer && esperandoBoot(agora)) return comp;
   if (!quer && dt < CFG(P_MIN_ON) * 60000UL) return comp;
   comp = quer;
@@ -425,8 +488,6 @@ void salvarContadores() {
   prefs.putUInt("compDg", compSegDesdeDg);
   prefs.putUInt("segDg", segDesdeDg);
 }
-
-void salvarDamper() { prefs.putBool("dmpAb", dmpAberto); }
 
 String agoraTexto() {
   if (!horaValida()) {
@@ -530,7 +591,7 @@ void controle(uint32_t agora) {
       dmpAlvo = rfPedeEf;
 
       // ---- gatilhos de degelo
-      if (compSegDesdeDg >= CFG(P_DG_HORAS) * 3600) pedirDegelo("horas de compressor");
+      if (compSegDesdeDg >= dgHorasEf() * 3600) pedirDegelo("horas de compressor");
       else if (segDesdeDg >= CFG(P_DG_MAXH) * 3600) pedirDegelo("limite de tempo");
       if (CFG(P_DG_DELTA) > 0 && sFz.ok && sEv.ok && comp && fan &&
           (sFz.t - sEv.t) > CFG(P_DG_DELTA)) deltaSeg++;
@@ -593,23 +654,15 @@ void controle(uint32_t agora) {
   // Segurança extra: evaporador quente demais desliga a resistência em qualquer estado.
   if (res && sEv.ok && sEv.t >= CFG(P_DG_SEG) + 5) res = false;
 
-  // ---------- correção automática do damper
-  bool cond = CFG(P_DMP_AUTO) > 0.5f && estado == RESFRIANDO && sRf.ok && dmpAberto &&
-              dmpAlvo && !dmpPulsando && fan && !porta &&
-              (agora - dmpUltMov) > CFG(P_DMP_ESPERA) * 1000UL;
-  if (!cond) dmpVigia = false;
-  else if (!dmpVigia) { dmpVigia = true; dmpVigiaIni = agora; dmpVigiaT = sRf.t; }
-  else if (agora - dmpVigiaIni >= DMP_VIGIA_MS) {
-    float queda = dmpVigiaT - sRf.t;
-    if (queda < DMP_VIGIA_QUEDA && (!dmpJaCorrigiu || agora - dmpUltCorr >= DMP_CORR_MIN_MS)) {
-      dmpAberto = false;  // estava fechado de verdade: corrige a memória
-      salvarDamper();
-      dmpUltCorr = agora; dmpJaCorrigiu = true;
-      logEvt("Damper: refrigerador caiu só %.2f °C em 30 min — posição corrigida", queda);
-    }
-    dmpVigia = false;
-  }
+  dmpAprender(agora);
 
+  // ---------- ambiente acima do limite da classe climática
+  bool quente = ambUsado() && sAmb.t > (alertaAmb ? 41.0f : 43.0f);
+  if (quente != alertaAmb) {
+    alertaAmb = quente;
+    if (quente) logEvt("ALERTA: ambiente a %.1f °C (acima de 43 °C)", sAmb.t);
+    else logEvt("Ambiente voltou a %.1f °C", sAmb.t);
+  }
   aplicarSaidas();
 
   // ---------- histórico
@@ -624,23 +677,93 @@ void controle(uint32_t agora) {
 }
 
 // ===================================================================
+//  DAMPER: DESCOBRE O SENTIDO DA CHAVE PELA TEMPERATURA (1×/s)
+// ===================================================================
+// Com compressor e ventilador ligados e o damper lido como "aberto", o ar frio
+// do evaporador entra no refrigerador e ele esfria. Dois indícios de chave lida
+// ao contrário (duas janelas seguidas de 20 min): "aberto" e o refrigerador não
+// cai nem 0,2 °C; ou "fechado", já abaixo do alvo, e ainda cai ≥ 1 °C. Então
+// inverte "Damper: chave fechada = aberto" e salva. O damper então se move
+// para a posição certa sozinho. Se cair ≥ 0,5 °C, o sentido está confirmado.
+// Se depois de inverter também não esfriar, avisa (damper/duto com problema)
+// e não troca de novo até ver o refrigerador esfriar.
+void dmpAprender(uint32_t agora) {
+  bool base = CFG(P_DMP_AUTO) > 0.5f && estado == RESFRIANDO && sRf.ok && !dmpGirando && !dmpFalha &&
+              comp && fan && !porta && (!sEv.ok || sEv.t < -10) && agora - dmpUltMov > 60000UL;
+  if (!base || (dmpObs && dmpAberto != dmpObsAberto)) {
+    // O refrigerador chegou ao alvo antes dos 20 min: também prova que esfriou.
+    if (dmpObs && dmpObsAberto && sRf.ok && dmpObsRf - sRf.t >= DMP_OBS_BOM) dmpResultado(true, dmpObsRf - sRf.t);
+    dmpObs = false;
+    if (!base) return;
+  }
+  if (!dmpObs) { dmpObs = true; dmpObsAberto = dmpAberto; dmpObsIni = agora; dmpObsRf = sRf.t; return; }
+  float queda = dmpObsRf - sRf.t;
+  if (dmpObsAberto) {
+    if (queda >= DMP_OBS_BOM) { dmpResultado(true, queda); dmpObs = false; return; }
+    if (agora - dmpObsIni < DMP_OBS_MS) return;
+    dmpObs = false;
+    if (queda < DMP_OBS_RUIM) dmpResultado(false, queda);
+  } else {
+    // "Fechado", refrigerador já abaixo do alvo e ainda caindo rápido: o ar
+    // frio está entrando, então o damper está aberto de verdade.
+    if (agora - dmpObsIni < DMP_OBS_MS) return;
+    dmpObs = false;
+    if (queda >= DMP_OBS_FECH && sRf.t < CFG(P_RF_SET) - CFG(P_RF_HIST)) dmpResultado(false, queda);
+  }
+}
+
+void dmpResultado(bool esfriou, float queda) {
+  if (esfriou) {
+    dmpRuins = 0; dmpTrocou = false;
+    if (dmpAlerta) logEvt("Damper: refrigerador voltou a esfriar");
+    dmpAlerta = false;
+    if (!dmpConfirmado) logEvt("Damper: sentido da chave confirmado (refrigerador caiu %.1f °C)", queda);
+    dmpConfirmado = true;
+    return;
+  }
+  if (dmpObsAberto) logEvt("Damper \"aberto\" há 20 min e o refrigerador caiu só %.2f °C", queda);
+  else logEvt("Damper \"fechado\" e o refrigerador caiu %.1f °C em 20 min abaixo do alvo", queda);
+  if (++dmpRuins < 2) return;
+  dmpRuins = 0;
+  if (!dmpTrocou) {
+    P[P_DMP_INV].v = CFG(P_DMP_INV) > 0.5f ? 0 : 1;
+    prefs.putFloat(P[P_DMP_INV].key, P[P_DMP_INV].v);
+    dmpTrocou = true; dmpConfirmado = false;
+    logEvt("Damper: sentido da chave invertido automaticamente (chave fechada = %s)",
+           CFG(P_DMP_INV) > 0.5f ? "aberto" : "fechado");
+  } else if (!dmpAlerta) {
+    dmpAlerta = true;
+    logEvt("ALERTA: refrigerador não esfria com o damper em nenhum sentido (damper travado ou duto com gelo?)");
+  }
+}
+
+// ===================================================================
 //  DAMPER (chamado a cada volta do loop)
 // ===================================================================
 void damperTick(uint32_t agora) {
-  if (dmpPulsando && agora - dmpPulsoIni >= CFG(P_DMP_PULSO) * 1000UL) {
-    dmpPulsando = false;
-    aplicarSaidas();
+  lerEntrada(eDmp, agora);
+  // dmpInv = 1: chave fechada (GPIO4 em LOW) = damper aberto.
+  dmpAberto = eDmp.estavel == (CFG(P_DMP_INV) > 0.5f);
+
+  if (dmpGirando) {
+    if (dmpAberto == dmpMeta) {
+      dmpGirando = false; dmpFalha = false; aplicarSaidas();
+      logEvt("Damper %s (%.1f s)", dmpAberto ? "aberto" : "fechado", (agora - dmpIni) / 1000.0f);
+    } else if (agora - dmpIni >= CFG(P_DMP_MAX) * 1000UL) {
+      dmpGirando = false; dmpFalha = true; aplicarSaidas();
+      logEvt("FALHA: damper não chegou a %s em %.0f s (chave/fio vermelho?)",
+             dmpMeta ? "aberto" : "fechado", CFG(P_DMP_MAX));
+    }
+    return;
   }
-  if (dmpPulsando) return;
   if (agora - dmpUltMov < CFG(P_DMP_ESPERA) * 1000UL) return;
-  bool mover = dmpTeste || (dmpAberto != dmpAlvo);
-  if (!mover) return;
+  if (dmpFalha && !dmpTeste && agora - dmpUltMov < DMP_REPETE_MS) return;
+  if (!dmpTeste && dmpAberto == dmpAlvo) return;
+  dmpMeta = dmpTeste ? !dmpAberto : dmpAlvo;
   dmpTeste = false;
-  dmpAberto = !dmpAberto;   // cada pulso alterna a posição
-  salvarDamper();
-  dmpPulsando = true;
-  dmpPulsoIni = agora; dmpUltMov = agora;
-  logEvt("Damper: pulso → %s", dmpAberto ? "aberto" : "fechado");
+  dmpGirando = true;
+  dmpIni = dmpUltMov = agora;
+  logEvt("Damper: motor ligado → %s", dmpMeta ? "abrir" : "fechar");
   aplicarSaidas();
 }
 
@@ -691,7 +814,6 @@ void carregarConfig() {
   apSenha = lerString("apsenha", AP_SENHA);
   if (apSenha.length() < 8) apSenha = AP_SENHA;
   wifiModo = lerUChar("wmodo", 0);
-  dmpAberto = lerBool("dmpAb", false);
   compSegTotal = lerUInt("compS", 0);
   compSegDesdeDg = lerUInt("compDg", 0);
   segDesdeDg = lerUInt("segDg", 0);
@@ -784,6 +906,37 @@ String jsonStr(const String& s) {
   return o + "\"";
 }
 
+// ---------------------------------------------------------------- API pública
+// Para outros aparelhos da rede (ESP, Home Assistant, Node-RED...). Só leitura.
+// Sem senha se "API de temperaturas aberta" = 1; senão usa a mesma da página.
+bool apiPermitida() {
+  server.sendHeader("Access-Control-Allow-Origin", "*");
+  server.sendHeader("Cache-Control", "no-store");
+  if (CFG(P_API_ABERTA) > 0.5f) return true;
+  return autenticar();
+}
+void handleTemperaturas() {
+  if (!apiPermitida()) return;
+  auto v = [](Sensor& s, bool usado) { return jsonNum(usado && s.ok ? s.t : NAN, 1); };
+  String j = "{\"amb\":" + v(sAmb, CFG(P_AMB_ON) > 0.5f);
+  j += ",\"fz\":" + v(sFz, true) + ",\"rf\":" + v(sRf, true) + ",\"ev\":" + v(sEv, true);
+  j += ",\"unid\":\"C\",\"estado\":" + jsonStr(NOME_ESTADO[estado]);
+  j += ",\"comp\":" + String(comp ? "true" : "false");
+  j += ",\"porta\":" + String(porta ? "true" : "false");
+  j += ",\"hora\":" + jsonStr(agoraTexto());
+  j += ",\"up\":" + String(millis() / 1000) + "}";
+  server.send(200, "application/json", j);
+}
+void handleTemperatura() {
+  if (!apiPermitida()) return;
+  String q = server.arg("s");
+  Sensor* s = q == "amb" ? &sAmb : q == "fz" ? &sFz : q == "rf" ? &sRf : q == "ev" ? &sEv : nullptr;
+  if (!s) { server.send(400, "text/plain", "use s=amb, fz, rf ou ev"); return; }
+  bool usado = s != &sAmb || CFG(P_AMB_ON) > 0.5f;
+  if (!usado || !s->ok) { server.send(503, "text/plain", usado ? s->falha : "desligado"); return; }
+  server.send(200, "text/plain", String(s->t, 1));
+}
+
 void handleEstado() {
   if (!autenticar()) return;
   uint32_t agora = millis();
@@ -795,7 +948,13 @@ void handleEstado() {
   j += ",\"fzErr\":" + jsonStr(sFz.ok ? "" : sFz.falha);
   j += ",\"rfErr\":" + jsonStr(sRf.ok ? "" : sRf.falha);
   j += ",\"evErr\":" + jsonStr(sEv.ok ? "" : sEv.falha);
-  j += ",\"mv\":[" + String(sFz.mv, 0) + "," + String(sRf.mv, 0) + "," + String(sEv.mv, 0) + "]";
+  j += ",\"mv\":[" + String(sFz.mv, 0) + "," + String(sRf.mv, 0) + "," + String(sEv.mv, 0) + "," + String(sAmb.mv, 0) + "]";
+  j += ",\"amb\":" + jsonNum(ambUsado() ? sAmb.t : NAN, 2);
+  j += ",\"ambErr\":" + jsonStr(CFG(P_AMB_ON) < 0.5f ? "desligado" : sAmb.ok ? "" : sAmb.falha);
+  j += ",\"ambAuto\":" + String(ambAjusta() ? "true" : "false");
+  j += ",\"fatorDg\":" + String(fatorDegelo(), 2);
+  j += ",\"minOffAd\":" + String(minOffEf() - CFG(P_MIN_OFF), 1);
+  j += ",\"alertaAmb\":" + String(alertaAmb ? "true" : "false");
   j += ",\"fzPede\":" + String(fzPede ? "true" : "false");
   j += ",\"rfPede\":" + String(rfPede ? "true" : "false");
   j += ",\"estado\":" + jsonStr(NOME_ESTADO[estado]);
@@ -805,7 +964,7 @@ void handleEstado() {
   // Quanto falta para o compressor poder ligar (mínimo desligado)
   int32_t espera = 0;
   if (!comp) {
-    espera = (int32_t)(CFG(P_MIN_OFF) * 60) - (int32_t)((agora - compMudou) / 1000);
+    espera = (int32_t)(minOffEf() * 60) - (int32_t)((agora - compMudou) / 1000);
     int32_t eb = esperandoBoot(agora) ? (int32_t)((bootEsperaAte - agora) / 1000) : 0;
     if (eb > espera) espera = eb;
   }
@@ -814,7 +973,10 @@ void handleEstado() {
   j += ",\"fan\":" + String(fan ? "true" : "false");
   j += ",\"res\":" + String(res ? "true" : "false");
   j += ",\"dmp\":" + String(dmpAberto ? "true" : "false");
-  j += ",\"dmpMov\":" + String(dmpPulsando ? "true" : "false");
+  j += ",\"dmpMov\":" + String(dmpGirando ? "true" : "false");
+  j += ",\"dmpFalha\":" + String(dmpFalha ? "true" : "false");
+  j += ",\"dmpAlerta\":" + String(dmpAlerta ? "true" : "false");
+  j += ",\"dmpConf\":" + String(dmpConfirmado ? "true" : "false");
   j += ",\"luz\":" + String(luz ? "true" : "false");
   j += ",\"gelo\":" + String(gelo ? "true" : "false");
   j += ",\"porta\":" + String(porta ? "true" : "false");
@@ -824,7 +986,7 @@ void handleEstado() {
   j += ",\"compSegTot\":" + String(compSegTotal);
   j += ",\"compSegDg\":" + String(compSegDesdeDg);
   j += ",\"segDg\":" + String(segDesdeDg);
-  j += ",\"dgHoras\":" + String(CFG(P_DG_HORAS), 1);
+  j += ",\"dgHoras\":" + String(dgHorasEf(), 1);
   j += ",\"fzSet\":" + String(CFG(P_FZ_SET), 1);
   j += ",\"rfSet\":" + String(CFG(P_RF_SET), 1);
   j += ",\"dgFim\":" + String(CFG(P_DG_FIM), 1);
@@ -833,7 +995,7 @@ void handleEstado() {
   j += ",\"ver\":\"" VERSAO "\"";
   j += ",\"dgMaxH\":" + String(CFG(P_DG_MAXH), 0);
   // Previsão: horas de compressor que faltam ÷ fração de tempo que ele roda.
-  float faltaComp = CFG(P_DG_HORAS) * 3600 - compSegDesdeDg;
+  float faltaComp = dgHorasEf() * 3600 - compSegDesdeDg;
   float faltaTempo = CFG(P_DG_MAXH) * 3600 - segDesdeDg;
   float duty = segDesdeDg > 1800 ? (float)compSegDesdeDg / segDesdeDg : 0.5f;
   if (duty < 0.05f) duty = 0.05f;
@@ -875,10 +1037,6 @@ void handleCmd() {
     pararDegelo(agora); server.send(200, "text/plain", "ok");
   } else if (c == "testarDamper") {
     dmpTeste = true; logEvt("Teste do damper solicitado"); server.send(200, "text/plain", "ok");
-  } else if (c == "corrigirDamper") {
-    dmpAberto = !dmpAberto; salvarDamper();
-    logEvt("Posição do damper corrigida manualmente: agora %s", dmpAberto ? "aberto" : "fechado");
-    server.send(200, "text/plain", "ok");
   } else if (c == "reiniciar") {
     salvarContadores(); server.send(200, "text/plain", "reiniciando"); delay(300); ESP.restart();
   } else server.send(400, "text/plain", "comando desconhecido");
@@ -1020,6 +1178,7 @@ void setup() {
 
   pinMode(PIN_GELO, INPUT_PULLUP);
   pinMode(PIN_PORTA, INPUT_PULLUP);
+  pinMode(PIN_DMP_POS, INPUT_PULLUP);
   analogReadResolution(12);
 
   Serial.begin(115200);
@@ -1027,7 +1186,7 @@ void setup() {
   for (uint32_t t0 = millis(); !Serial && millis() - t0 < 1500;) delay(10);
   delay(100);
 
-  logEvt("Controlador iniciado; damper memorizado %s", dmpAberto ? "aberto" : "fechado");
+  logEvt("Controlador iniciado (v" VERSAO ")");
 
   uint32_t agora = millis();
   // No boot o "mínimo desligado" não vale; vale a espera ao energizar.
@@ -1038,8 +1197,10 @@ void setup() {
   dmpUltMov = agora - (uint32_t)(CFG(P_DMP_ESPERA) * 1000) + 5000; // primeiro movimento após 5 s
 
   // Leituras iniciais (estado estável das entradas e sensores)
-  for (int i = 0; i < 6; i++) { lerSensor(sFz); lerSensor(sRf); lerSensor(sEv); delay(20); }
-  for (Entrada* e : {&ePorta, &eGelo}) { e->ultimo = e->estavel = digitalRead(e->pino) == LOW; }
+  for (int i = 0; i < 6; i++) { lerSensor(sFz); lerSensor(sRf); lerSensor(sEv); if (CFG(P_AMB_ON) > 0.5f) lerSensor(sAmb); delay(20); }
+  for (Entrada* e : {&ePorta, &eGelo, &eDmp}) { e->ultimo = e->estavel = digitalRead(e->pino) == LOW; }
+  dmpAberto = eDmp.estavel == (CFG(P_DMP_INV) > 0.5f);
+  logEvt("Damper %s (chave de posição)", dmpAberto ? "aberto" : "fechado");
 
   wifiIniciar();
   configTzTime("<-03>3", "pool.ntp.org", "a.st1.ntp.br");
@@ -1054,6 +1215,8 @@ void setup() {
   server.on("/api/hist", HTTP_GET, handleHist);
   server.on("/update", HTTP_POST, handleUpdateFim, handleUpdateUpload);
   server.on("/api/estado", HTTP_GET, handleEstado);
+  server.on("/api/temperaturas", HTTP_GET, handleTemperaturas);
+  server.on("/api/temperatura", HTTP_GET, handleTemperatura);
   server.on("/api/cmd", HTTP_POST, handleCmd);
   server.on("/api/config", HTTP_GET, handleConfigGet);
   server.on("/api/config", HTTP_POST, handleConfigPost);
@@ -1072,6 +1235,7 @@ void loop() {
   if ((int32_t)(agora - proxSens) >= 0) {
     proxSens = agora + 500;
     lerSensor(sFz); lerSensor(sRf); lerSensor(sEv);
+    if (CFG(P_AMB_ON) > 0.5f) lerSensor(sAmb);
   }
   if ((int32_t)(agora - proxCtrl) >= 0) {
     proxCtrl += 1000;
@@ -1090,7 +1254,7 @@ void loop() {
       NOME_ESTADO[estado],
       sFz.ok ? String(sFz.t, 1).c_str() : sFz.falha, sRf.ok ? String(sRf.t, 1).c_str() : sRf.falha,
       sEv.ok ? String(sEv.t, 1).c_str() : sEv.falha, sFz.mv, sRf.mv, sEv.mv,
-      comp, fan, res, dmpAberto ? "aberto" : "fechado", porta, gelo,
+      comp, fan, res, dmpGirando ? "girando" : dmpFalha ? "FALHA" : dmpAberto ? "aberto" : "fechado", porta, gelo,
       WiFi.status() == WL_CONNECTED ? WiFi.localIP().toString().c_str() : (apAtivo ? "AP 192.168.4.1" : "sem rede"));
   }
 

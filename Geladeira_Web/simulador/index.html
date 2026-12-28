@@ -80,7 +80,7 @@ svg.gelo .gelo-cubo{opacity:1;animation:brilho 2s ease-in-out infinite}
 .gelo-evap{fill:#dff6ff;opacity:.85;transition:all 1s}
 
 /* ---------- temperaturas ---------- */
-.temps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.temps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}@media(max-width:560px){.temps{grid-template-columns:repeat(2,1fr)}}
 .gauge{position:relative;text-align:center}
 .gauge svg{width:100%;max-width:120px}
 .gauge .trilho{stroke:rgba(255,255,255,.08)}
@@ -215,15 +215,17 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 0 28px}
   <button class="tg" id="sPFz">🚪 Porta do freezer</button>
   <span class="dica">(um interruptor para as duas portas: qualquer uma acende a lâmpada e o controlador vê “porta aberta”)</span>
   <button class="tg" id="sGelo">🧊 Gelo pronto</button>
-  <button class="tg" id="sDmp" title="Inverte a posição física do damper sem avisar o controlador">⇅ Desalinhar damper</button>
+  <button class="tg" id="sDmp" title="Simula o fio vermelho (chave de posição) solto: a chave fica sempre aberta">⚠ Soltar fio da chave do damper</button>
+  <button class="tg" id="sDmpInv" title="A chave fecha com o damper fechado (o controlador começa lendo ao contrário e deve descobrir pela temperatura)">⇅ Chave do damper ao contrário</button>
  </div>
  <div class="lin2">
   <label class="dica">NTC freezer <select data-ntc="fz"><option>ok</option><option>aberto</option><option>curto</option></select></label>
   <label class="dica">NTC refrigerador <select data-ntc="rf"><option>ok</option><option>aberto</option><option>curto</option></select></label>
   <label class="dica">NTC evaporador <select data-ntc="ev"><option>ok</option><option>aberto</option><option>curto</option></select></label>
+  <label class="dica">NTC ambiente <select data-ntc="amb"><option>ok</option><option>aberto</option><option>curto</option></select></label>
  </div>
  <div class="lin2">
-  <label class="dica">Ambiente <input type="range" id="sAmb" min="15" max="40" step="1" value="25"> <b id="sAmbV">25 °C</b></label>
+  <label class="dica">Ambiente <input type="range" id="sAmb" min="10" max="48" step="1" value="25"> <b id="sAmbV">25 °C</b></label>
   <label class="dica">Umidade / uso <input type="range" id="sUmid" min="0.5" max="3" step="0.1" value="1"> <b id="sUmidV">1,0×</b></label>
  </div>
  <div class="lin2">
@@ -243,7 +245,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 0 28px}
    <div class="med"><span>Tanque sobre o compressor</span><b id="sTq">--</b></div>
    <div class="med"><span>Evaporador cima / baixo</span><b id="sEv">--</b></div>
    <div class="med"><span>Dreno</span><b id="sDr">--</b></div>
-   <div class="med"><span>Damper real / memória</span><b id="sDm">--</b></div>
+   <div class="med"><span>Damper real / lido na chave</span><b id="sDm">--</b></div>
   </div>
   <div class="bloco" style="grid-column:span 2;min-width:0"><h5>Degelos nesta simulação</h5>
    <div style="overflow:auto"><table><thead><tr><th>Início</th><th>Duração</th><th>Fim por</th><th>Gelo antes</th><th>Sobrou embaixo</th></tr></thead><tbody id="sDg"><tr><td colspan="5" class="dica">Nenhum ainda — use 1200× ou “+8 h”.</td></tr></tbody></table></div>
@@ -323,7 +325,7 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 0 28px}
 <section class="card">
  <h2>Temperaturas</h2>
  <div class="temps">
-  <div class="gauge" id="gFz"></div><div class="gauge" id="gRf"></div><div class="gauge" id="gEv"></div>
+  <div class="gauge" id="gFz"></div><div class="gauge" id="gRf"></div><div class="gauge" id="gEv"></div><div class="gauge" id="gAmb"></div>
  </div>
  <div class="delta"><span>Freezer − evaporador</span><b id="delta">--</b></div>
 </section>
@@ -346,7 +348,6 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 0 28px}
   <button class="btn pri" onclick="cmd('degelo',this)">🔥 Forçar degelo</button>
   <button class="btn" onclick="cmd('parar',this)">⏹ Parar degelo</button>
   <button class="btn azul" onclick="cmd('testarDamper',this)">↻ Testar damper</button>
-  <button class="btn" onclick="cmd('corrigirDamper',this)">⇄ Corrigir damper</button>
  </div>
 </section>
 
@@ -388,6 +389,12 @@ footer{text-align:center;color:var(--mut);font-size:12px;padding:6px 0 28px}
    <label class="campo"><span>Usuário da página</span><input name="wuser" id="wuser" autocomplete="off"></label>
    <label class="campo"><span>Senha da página</span><input name="wpass" type="password" placeholder="sem alteração"></label>
    <small style="color:var(--mut)">Mudanças de rede valem depois de reiniciar.</small>
+  </div>
+  <div class="grupo"><h4>API para outros aparelhos</h4>
+   <div style="font-size:13px;color:var(--mut);line-height:1.6">Só leitura. Sem senha se “API de temperaturas aberta” = 1.<br>
+    <code>GET /api/temperaturas</code> → JSON com <code>amb</code>, <code>fz</code>, <code>rf</code>, <code>ev</code> (°C; <code>null</code> se o sensor falhar)<br>
+    <code>GET /api/temperatura?s=amb</code> → só o número (<code>s</code> = amb, fz, rf ou ev; erro 503 se o sensor falhar)<br>
+    Ex.: <code>http://geladeira.local/api/temperatura?s=amb</code></div>
   </div>
   <div class="grupo"><h4>Atualização do firmware (OTA)</h4>
    <div style="font-size:13px;color:var(--mut);margin-bottom:8px">Envie o arquivo <b>.bin</b> gerado em <i>Sketch → Exportar binário compilado</i>. Durante a atualização todas as cargas são desligadas.</div>
@@ -433,9 +440,10 @@ const PARAMS = [
  ['gotej','Gotejamento','min',10,2,20,1],
  ['fanEvap','Ventilador volta com evaporador abaixo de','°C',-5,-15,0,0.5],
  ['fanMax','Ventilador volta no máximo após','min',5,1,15,1],
- ['dmpPul','Damper: duração do pulso','s',3,1,10,0.5],
- ['dmpEsp','Damper: espera entre movimentos','s',40,10,120,1],
- ['dmpAuto','Damper: correção automática (1=sim)','',1,0,1,1],
+ ['dmpMax','Damper: tempo máximo girando','s',30,5,120,1],
+ ['dmpEsp','Damper: espera entre movimentos','s',20,5,120,1],
+ ['dmpInv','Damper: chave fechada = aberto (1) / fechado (0)','',1,0,1,1],
+ ['dmpAuto','Damper: descobrir o sentido da chave pela temperatura (1=sim)','',1,0,1,1],
  ['portaFan','Ventilador parado c/ porta aberta','min',2,0,5,0.5],
  ['portaAl','Alerta de porta aberta após','min',2,1,10,1],
  ['r25','NTC: resistência a 25 °C','Ω',2700,1000,50000,10],
@@ -451,12 +459,19 @@ const PARAMS = [
  ['releHigh','Relés acionam com HIGH (1) / LOW (0)','',1,0,1,1],
  ['espLig','Compressor: espera ao energizar','min',5,0,15,0.5],
  ['portaOn','Ler sensor de porta (1=sim, 0=desligado)','',1,0,1,1],
+ ['ambOn','NTC ambiente instalado (1=sim)','',1,0,1,1],
+ ['ambAuto','Ambiente: ajuste automático (1=sim)','',1,0,1,1],
+ ['ambR25','NTC ambiente: resistência a 25 °C','Ω',2700,1000,100000,10],
+ ['ambBeta','NTC ambiente: Beta','',3950,2500,5000,1],
+ ['ambRs','NTC ambiente: resistor do divisor','Ω',5100,1000,100000,10],
+ ['offAmb','Correção NTC ambiente','°C',0,-5,5,0.1],
+ ['apiAb','API de temperaturas aberta, sem senha (1=sim)','',1,0,1,1],
 ].map(([k,l,u,d,min,max,st]) => ({k,l,u,d,min,max,st,v:d}));
 const C = {}; PARAMS.forEach(p => C[p.k] = p.d);
 
 const EMERG_CICLO_S = 1200, RF_FALHA_JANELA_S = 1800, RF_FALHA_ABERTO_S = 600;
 const DELTA_TEMPO_S = 1200, DELTA_MIN_ENTRE_S = 4 * 3600;
-const DMP_VIGIA_MS = 30 * 60000, DMP_VIGIA_QUEDA = 0.3, DMP_CORR_MIN_MS = 2 * 3600000;
+const DMP_REPETE_MS = 10 * 60000, DMP_OBS_MS = 20 * 60000, DMP_OBS_BOM = 0.5, DMP_OBS_RUIM = 0.2, DMP_OBS_FECH = 1.0;
 const DEBOUNCE_MS = 50, LOG_N = 25, HIST_N = 288, HIST_PASSO_S = 300;
 const NOME_ESTADO = ['Resfriando','Degelo','Gotejamento','Aguardando ventilador'];
 const RESFRIANDO = 0, DEGELO = 1, GOTEJAMENTO = 2, AGUARDA_FAN = 3;
@@ -481,10 +496,11 @@ function novaFisica(quente) {
  return {
   fz: t ?? -18, rf: t ?? 4, evT: t ?? -20, evB: t ?? -20, dr: t ?? -12,
   geloT: 0, geloB: 0, geloDr: 0, agua: 0, tanque: 120, umidAr: 0,
-  dmpReal: false,               // posição física do damper
-  dmpMotor: 0,                  // s restantes do motor girando até a próxima parada
+  dmpAng: 270,                  // ângulo do came (0–360); 0–180 = aberto, chave fechada
+  dmpChaveRuim: false,
+  dmpChaveInv: false,           // (simulação) chave montada ao contrário: fecha com o damper fechado          // (simulação) fio vermelho solto: chave sempre aberta
   portaFz: false, portaRf: false, geloPronto: false,
-  falha: { fz:'ok', rf:'ok', ev:'ok' },
+  falha: { fz:'ok', rf:'ok', ev:'ok', amb:'ok' },
  };
 }
 let F = novaFisica(false);
@@ -505,8 +521,9 @@ function blocoComGelo(T, gelo, Cbase, Q, dt) {
 
 function fisica(dt, saidas) {
  const f = F, A = PHY.amb;
- // damper: cada pulso tira o motor da parada; o came leva ~8 s até a próxima.
- if (f.dmpMotor > 0) { f.dmpMotor -= dt; if (f.dmpMotor <= 0) f.dmpMotor = 0; }
+ // damper: o motor gira o came (~16 s por volta) enquanto o relé fecha o fio preto.
+ if (saidas.dmp) f.dmpAng = (f.dmpAng + 22.5 * dt) % 360;
+ const dmpReal = f.dmpAng < 180;
  const fluxo = Math.max(0.05, Math.min(1, 1 - f.geloB / 900 - f.geloT / 2500));
  const fan = saidas.fan, evM = (f.evT + f.evB) / 2;
 
@@ -515,7 +532,7 @@ function fisica(dt, saidas) {
  const heat = saidas.res ? 270 : 0;
 
  const uaAr = fan ? 10 * fluxo : 0.6;
- const uaDmp = f.dmpReal ? (fan ? 6 * fluxo : 0.4) : 0.12;
+ const uaDmp = dmpReal ? (fan ? 6 * fluxo : 0.4) : 0.12;
  const qT = qc(f.evT) + heat * 0.41 + uaAr * (f.fz - f.evT) + uaDmp / 2 * (f.rf - f.evT) + 1.2 * (f.evB - f.evT);
  const qB = qc(f.evB) + heat * 0.33 + uaAr * (f.fz - f.evB) + uaDmp / 2 * (f.rf - f.evB) + 1.2 * (f.evT - f.evB) + 2.0 * (f.dr - f.evB);
  const qFz = heat * 0.08 + (0.9 + (f.portaFz ? 10 : 0)) * (A - f.fz) + uaAr * (f.evT - f.fz) + uaAr * (f.evB - f.fz) + 0.15 * (f.rf - f.fz) + 0.4 * (f.dr - f.fz);
@@ -556,12 +573,12 @@ function fisica(dt, saidas) {
 }
 
 // ADC simulado: temperatura real → mV no pino (NTC de 2,7 k, Beta 3950, 5k1)
-function adcMv(T, falha) {
+function adcMv(T, falha, r25 = 2700, rs = 5100) {
  const ruido = (Math.random() - 0.5) * 6;
  if (falha === 'aberto') return Math.max(0, 4 + ruido);
  if (falha === 'curto') return 2950;     // ADC do C3 satura perto de 2,9–3,0 V
- const r = 2700 * Math.exp(3950 * (1 / (T + 273.15) - 1 / 298.15));
- return Math.min(2950, 3300 * 5100 / (r + 5100) + ruido);
+ const r = r25 * Math.exp(3950 * (1 / (T + 273.15) - 1 / 298.15));
+ return Math.min(2950, 3300 * rs / (r + rs) + ruido);
 }
 
 // =====================================================================
@@ -574,12 +591,13 @@ function logEvt(msg) {
 }
 const f1 = v => v.toFixed(1), f2 = v => v.toFixed(2);
 
-function novoSensor(nome, chave, offKey) { return { nome, chave, offKey, t: NaN, mv: 0, ok: false, validou: false, ruins: 0, bons: 0, falha: 'iniciando' } }
+function novoSensor(nome, chave, offKey, rs = 'rSerie', r25 = 'r25', beta = 'beta') { return { nome, chave, offKey, rs, r25, beta, t: NaN, mv: 0, ok: false, validou: false, ruins: 0, bons: 0, falha: 'iniciando' } }
 const sFz = novoSensor('freezer', 'fz', 'offFz'), sRf = novoSensor('refrigerador', 'rf', 'offRf'), sEv = novoSensor('evaporador', 'ev', 'offEv');
+const sAmb = novoSensor('ambiente', 'amb', 'offAmb', 'ambRs', 'ambR25', 'ambBeta');
 
-function ntcParaC(mv) {
- const r = C.rSerie * (C.vcc - mv) / mv;
- return 1 / (1 / 298.15 + Math.log(r / C.r25) / C.beta) - 273.15;
+function ntcParaC(s, mv) {
+ const r = C[s.rs] * (C.vcc - mv) / mv;
+ return 1 / (1 / 298.15 + Math.log(r / C[s.r25]) / C[s.beta]) - 273.15;
 }
 function lerSensor(s, Treal) {
  let soma = 0; for (let i = 0; i < 8; i++) soma += adcMv(Treal, F.falha[s.chave]);
@@ -588,7 +606,7 @@ function lerSensor(s, Treal) {
  if (s.mv < 40) { ruim = true; motivo = 'aberto' }
  else if (s.mv >= 2900) { ruim = true; motivo = 'em curto' }
  else {
-  t = ntcParaC(s.mv) + C[s.offKey];
+  t = ntcParaC(s, s.mv) + C[s.offKey];
   if (t < -45) { ruim = true; motivo = 'aberto' } else if (t > 60) { ruim = true; motivo = 'em curto' }
  }
  if (ruim) {
@@ -608,7 +626,7 @@ function lerSensor(s, Treal) {
 }
 
 function novaEntrada() { return { estavel: false, ultimo: false, mudou: 0 } }
-const eGelo = novaEntrada(), ePorta = novaEntrada();
+const eGelo = novaEntrada(), ePorta = novaEntrada(), eDmp = novaEntrada();
 function lerEntrada(e, fechado, agora) {
  if (fechado !== e.ultimo) { e.ultimo = fechado; e.mudou = agora }
  else if (fechado !== e.estavel && agora - e.mudou >= DEBOUNCE_MS) e.estavel = fechado;
@@ -621,8 +639,8 @@ let compMudou = 0, compLigouEm = 0, fzPede = false, rfPede = false, emergencia =
 let compSegTotal = 0, compSegDesdeDg = 0, segDesdeDg = 0, segUp = 0, deltaSeg = 0;
 let dgPendente = false, dgPendMotivo = '', dgFase = 0, dgAtingiuEm = 0, dgTmax = -99, dgMotivoIni = '';
 let ultDur = 0, ultAte = 0, ultTmax = NaN, ultMotivo = '—', ultInicio = '—';
-let dmpAberto = false, dmpAlvo = false, dmpPulsando = false, dmpPulsoIni = 0, dmpUltMov = 0, dmpTeste = false;
-let dmpVigia = false, dmpVigiaIni = 0, dmpUltCorr = 0, dmpJaCorrigiu = false, dmpVigiaT = 0;
+let dmpAberto = false, dmpAlvo = false, dmpGirando = false, dmpMeta = false, dmpIni = 0, dmpUltMov = 0, dmpTeste = false, dmpFalha = false;
+let dmpObsAberto = false, dmpObs = false, dmpObsIni = 0, dmpObsRf = 0, dmpRuins = 0, dmpConfirmado = false, dmpTrocou = false, dmpAlerta = false;
 let porta = false, gelo = false, portaDesde = 0, alertaPorta = false;   // porta = qualquer uma das duas
 const hist = []; let histFlags = 0;
 const degelos = [];   // só no simulador: resultado de cada degelo e o gelo que sobrou
@@ -633,10 +651,16 @@ function aplicarSaidas() {
 const compTempoNoEstado = agora => agora - compMudou;
 let bootEsperaAte = 0;
 const esperandoBoot = agora => bootEsperaAte - agora > 0;
+const ambUsado = () => C.ambOn > 0.5 && sAmb.ok;
+const ambAjusta = () => C.ambAuto > 0.5 && ambUsado();
+const fatorDegelo = () => ambAjusta() ? Math.min(1.2, Math.max(0.8, 1.2 - 0.04 * (sAmb.t - 20))) : 1;
+const dgHorasEf = () => C.dgHoras * fatorDegelo();
+const minOffEf = () => ambAjusta() ? C.minOff + Math.min(2, Math.max(0, (sAmb.t - 28) * 0.5)) : C.minOff;
+let alertaAmb = false;
 function pedirCompressor(quer, agora) {
  if (quer === comp) return comp;
  const dt = compTempoNoEstado(agora);
- if (quer && dt < C.minOff * 60000) return comp;
+ if (quer && dt < minOffEf() * 60000) return comp;
  if (quer && esperandoBoot(agora)) return comp;
  if (!quer && dt < C.minOn * 60000) return comp;
  comp = quer; compMudou = agora; if (comp) compLigouEm = agora;
@@ -700,7 +724,7 @@ function controle(agora) {
    pedirCompressor(querComp, agora);
    fan = comp && !pausaFan;
    dmpAlvo = rfPedeEf;
-   if (compSegDesdeDg >= C.dgHoras * 3600) pedirDegelo('horas de compressor');
+   if (compSegDesdeDg >= dgHorasEf() * 3600) pedirDegelo('horas de compressor');
    else if (segDesdeDg >= C.dgMaxH * 3600) pedirDegelo('limite de tempo');
    if (C.dgDelta > 0 && sFz.ok && sEv.ok && comp && fan && (sFz.t - sEv.t) > C.dgDelta) deltaSeg++; else deltaSeg = 0;
    if (deltaSeg >= DELTA_TEMPO_S && segDesdeDg >= DELTA_MIN_ENTRE_S) { deltaSeg = 0; pedirDegelo('freezer−evaporador alta') }
@@ -735,18 +759,9 @@ function controle(agora) {
  }
  if (res && sEv.ok && sEv.t >= C.dgSeg + 5) res = false;
 
- const cond = C.dmpAuto > 0.5 && estado === RESFRIANDO && sRf.ok && dmpAberto && dmpAlvo && !dmpPulsando && fan && !porta &&
-  (agora - dmpUltMov) > C.dmpEsp * 1000;
- if (!cond) dmpVigia = false;
- else if (!dmpVigia) { dmpVigia = true; dmpVigiaIni = agora; dmpVigiaT = sRf.t }
- else if (agora - dmpVigiaIni >= DMP_VIGIA_MS) {
-  const queda = dmpVigiaT - sRf.t;
-  if (queda < DMP_VIGIA_QUEDA && (!dmpJaCorrigiu || agora - dmpUltCorr >= DMP_CORR_MIN_MS)) {
-   dmpAberto = false; dmpUltCorr = agora; dmpJaCorrigiu = true;
-   logEvt(`Damper: refrigerador caiu só ${f2(queda)} °C em 30 min — posição corrigida`);
-  }
-  dmpVigia = false;
- }
+ dmpAprender(agora);
+ const quente = ambUsado() && sAmb.t > (alertaAmb ? 41 : 43);
+ if (quente !== alertaAmb) { alertaAmb = quente; logEvt(quente ? `ALERTA: ambiente a ${f1(sAmb.t)} °C (acima de 43 °C)` : `Ambiente voltou a ${f1(sAmb.t)} °C`) }
  aplicarSaidas();
 
  histFlags |= (comp ? 1 : 0) | (fan ? 2 : 0) | (res ? 4 : 0) | (dmpAberto ? 8 : 0) | (porta ? 16 : 0);
@@ -757,22 +772,75 @@ function controle(agora) {
  }
 }
 
+// Descobre o sentido da chave pela temperatura do refrigerador (igual ao ESP).
+function dmpAprender(agora) {
+ const base = C.dmpAuto > 0.5 && estado === RESFRIANDO && sRf.ok && !dmpGirando && !dmpFalha && comp && fan && !porta &&
+  (!sEv.ok || sEv.t < -10) && agora - dmpUltMov > 60000;
+ if (!base || (dmpObs && dmpAberto !== dmpObsAberto)) {
+  if (dmpObs && dmpObsAberto && sRf.ok && dmpObsRf - sRf.t >= DMP_OBS_BOM) dmpResultado(true, dmpObsRf - sRf.t);
+  dmpObs = false;
+  if (!base) return;
+ }
+ if (!dmpObs) { dmpObs = true; dmpObsAberto = dmpAberto; dmpObsIni = agora; dmpObsRf = sRf.t; return }
+ const queda = dmpObsRf - sRf.t;
+ if (dmpObsAberto) {
+  if (queda >= DMP_OBS_BOM) { dmpResultado(true, queda); dmpObs = false; return }
+  if (agora - dmpObsIni < DMP_OBS_MS) return;
+  dmpObs = false;
+  if (queda < DMP_OBS_RUIM) dmpResultado(false, queda);
+ } else {
+  if (agora - dmpObsIni < DMP_OBS_MS) return;
+  dmpObs = false;
+  if (queda >= DMP_OBS_FECH && sRf.t < C.rfSet - C.rfHist) dmpResultado(false, queda);
+ }
+}
+function dmpResultado(esfriou, queda) {
+ if (esfriou) {
+  dmpRuins = 0; dmpTrocou = false;
+  if (dmpAlerta) logEvt('Damper: refrigerador voltou a esfriar');
+  dmpAlerta = false;
+  if (!dmpConfirmado) logEvt(`Damper: sentido da chave confirmado (refrigerador caiu ${queda.toFixed(1)} °C)`);
+  dmpConfirmado = true; return;
+ }
+ logEvt(dmpObsAberto ? `Damper "aberto" há 20 min e o refrigerador caiu só ${f2(queda)} °C` : `Damper "fechado" e o refrigerador caiu ${queda.toFixed(1)} °C em 20 min abaixo do alvo`);
+ if (++dmpRuins < 2) return;
+ dmpRuins = 0;
+ if (!dmpTrocou) {
+  C.dmpInv = C.dmpInv > 0.5 ? 0 : 1; dmpTrocou = true; dmpConfirmado = false;
+  logEvt(`Damper: sentido da chave invertido automaticamente (chave fechada = ${C.dmpInv > 0.5 ? 'aberto' : 'fechado'})`);
+ } else if (!dmpAlerta) {
+  dmpAlerta = true;
+  logEvt('ALERTA: refrigerador não esfria com o damper em nenhum sentido (damper travado ou duto com gelo?)');
+ }
+}
+
 function damperTick(agora) {
- if (dmpPulsando && agora - dmpPulsoIni >= C.dmpPul * 1000) { dmpPulsando = false; aplicarSaidas() }
- if (dmpPulsando) return;
+ // chave do came: fechada de 0 a 180° (fio vermelho com fase → GPIO4 em LOW)
+ lerEntrada(eDmp, !F.dmpChaveRuim && (F.dmpAng < 180) !== F.dmpChaveInv, agora);
+ dmpAberto = eDmp.estavel === (C.dmpInv > 0.5);
+ if (dmpGirando) {
+  if (dmpAberto === dmpMeta) {
+   dmpGirando = false; dmpFalha = false; aplicarSaidas();
+   logEvt(`Damper ${dmpAberto ? 'aberto' : 'fechado'} (${((agora - dmpIni) / 1000).toFixed(1)} s)`);
+  } else if (agora - dmpIni >= C.dmpMax * 1000) {
+   dmpGirando = false; dmpFalha = true; aplicarSaidas();
+   logEvt(`FALHA: damper não chegou a ${dmpMeta ? 'aberto' : 'fechado'} em ${C.dmpMax} s (chave/fio vermelho?)`);
+  }
+  return;
+ }
  if (agora - dmpUltMov < C.dmpEsp * 1000) return;
- if (!(dmpTeste || dmpAberto !== dmpAlvo)) return;
+ if (dmpFalha && !dmpTeste && agora - dmpUltMov < DMP_REPETE_MS) return;
+ if (!dmpTeste && dmpAberto === dmpAlvo) return;
+ dmpMeta = dmpTeste ? !dmpAberto : dmpAlvo;
  dmpTeste = false;
- dmpAberto = !dmpAberto;
- dmpPulsando = true; dmpPulsoIni = agora; dmpUltMov = agora;
- F.dmpReal = !F.dmpReal; F.dmpMotor = 8;   // (simulação) o came leva o motor à próxima parada
- logEvt(`Damper: pulso → ${dmpAberto ? 'aberto' : 'fechado'}`);
+ dmpGirando = true; dmpIni = dmpUltMov = agora;
+ logEvt(`Damper: motor ligado → ${dmpMeta ? 'abrir' : 'fechar'}`);
  aplicarSaidas();
 }
 
 function portasTick(agora) {
  // Um interruptor para as duas portas, em série com a lâmpada de 127 V do
- // refrigerador; o optoacoplador em paralelo com a lâmpada põe o GPIO20 em LOW
+ // refrigerador; o optoacoplador em paralelo com a lâmpada põe o GPIO21 em LOW
  // (contato "fechado") com qualquer porta aberta. portaInv = 1: LOW = aberta.
  const inv = C.portaInv > 0.5;
  const lampada = F.portaFz || F.portaRf;          // a lâmpada acende pelo interruptor
@@ -793,8 +861,8 @@ function portasTick(agora) {
 function boot() {
  ms = 0; estado = RESFRIANDO; estadoDesde = 0; compMudou = -C.minOff * 60000; bootEsperaAte = C.espLig * 60000;
  dmpUltMov = 0 - C.dmpEsp * 1000 + 5000;
- logEvt(`Controlador iniciado; damper memorizado ${dmpAberto ? 'aberto' : 'fechado'}`);
- for (let i = 0; i < 6; i++) { lerSensor(sFz, F.fz); lerSensor(sRf, F.rf); lerSensor(sEv, (F.evT)) }
+ logEvt('Controlador iniciado (simulação)');
+ for (let i = 0; i < 6; i++) { lerSensor(sFz, F.fz); lerSensor(sRf, F.rf); lerSensor(sEv, (F.evT)); lerSensor(sAmb, PHY.amb) }
  logEvt('Simulação: Wi-Fi não usado');
 }
 boot();
@@ -808,32 +876,34 @@ function passo() {
  portasTick(agora);
  damperTick(agora);
  lerSensor(sFz, F.fz); lerSensor(sRf, F.rf); lerSensor(sEv, F.evT);  // NTC preso na parte de cima
+ if (C.ambOn > 0.5) lerSensor(sAmb, PHY.amb);
  if (agora % 1000 === 0) controle(agora);
- fluxoAtual = fisica(PASSO_MS / 1000, { comp, fan, res });
+ fluxoAtual = fisica(PASSO_MS / 1000, { comp, fan, res, dmp: dmpGirando });
 }
 function avancar(segundos) { const n = Math.round(segundos * 1000 / PASSO_MS); for (let i = 0; i < n; i++) passo() }
 
 // ------------------------------------------------------------------ API igual à do ESP
 function estadoJson() {
  const agora = ms;
- let espera = 0; if (!comp) espera = Math.round(Math.max(C.minOff * 60 - (agora - compMudou) / 1000, esperandoBoot(agora) ? (bootEsperaAte - agora) / 1000 : 0));
- const faltaComp = C.dgHoras * 3600 - compSegDesdeDg, faltaTempo = C.dgMaxH * 3600 - segDesdeDg;
+ let espera = 0; if (!comp) espera = Math.round(Math.max(minOffEf() * 60 - (agora - compMudou) / 1000, esperandoBoot(agora) ? (bootEsperaAte - agora) / 1000 : 0));
+ const faltaComp = dgHorasEf() * 3600 - compSegDesdeDg, faltaTempo = C.dgMaxH * 3600 - segDesdeDg;
  let duty = segDesdeDg > 1800 ? compSegDesdeDg / segDesdeDg : 0.5; if (duty < 0.05) duty = 0.05;
  const estComp = faltaComp / duty, porComp = estComp < faltaTempo, prox = porComp ? estComp : faltaTempo;
  const v = s => s.ok ? s.t : null;
  return {
   fz: v(sFz), rf: v(sRf), ev: v(sEv), fzErr: sFz.ok ? '' : sFz.falha, rfErr: sRf.ok ? '' : sRf.falha, evErr: sEv.ok ? '' : sEv.falha,
-  mv: [sFz.mv, sRf.mv, sEv.mv], fzPede, rfPede, estado: NOME_ESTADO[estado], estadoSeg: Math.floor((agora - estadoDesde) / 1000),
-  emerg: emergencia, dgPend: dgPendente, compEspera: Math.max(0, espera), comp, fan, res, dmp: dmpAberto, dmpMov: dmpPulsando,
+  mv: [sFz.mv, sRf.mv, sEv.mv, sAmb.mv], amb: ambUsado() ? sAmb.t : null,
+  ambErr: C.ambOn < 0.5 ? 'desligado' : sAmb.ok ? '' : sAmb.falha, ambAuto: ambAjusta(), fatorDg: fatorDegelo(), minOffAd: minOffEf() - C.minOff, alertaAmb, fzPede, rfPede, estado: NOME_ESTADO[estado], estadoSeg: Math.floor((agora - estadoDesde) / 1000),
+  emerg: emergencia, dgPend: dgPendente, compEspera: Math.max(0, espera), comp, fan, res, dmp: dmpAberto, dmpMov: dmpGirando, dmpFalha, dmpAlerta, dmpConf: dmpConfirmado,
   luz, gelo, porta, portaSeg: porta ? (agora - portaDesde) / 1000 : 0,
   alertaPorta: alertaPorta && porta, delta: sFz.ok && sEv.ok ? sFz.t - sEv.t : null,
-  compSegTot: compSegTotal, compSegDg: compSegDesdeDg, segDg: segDesdeDg, dgHoras: C.dgHoras, dgMaxH: C.dgMaxH,
+  compSegTot: compSegTotal, compSegDg: compSegDesdeDg, segDg: segDesdeDg, dgHoras: dgHorasEf(), dgMaxH: C.dgMaxH,
   fzSet: C.fzSet, rfSet: C.rfSet, dgFim: C.dgFim, dgMax: C.dgMax, gotej: C.gotej, ver: 'simulação',
   proxSeg: Math.max(0, prox), proxMot: porComp ? 'por compressor' : 'limite de tempo',
   ultDur, ultAte, ultTmax: isNaN(ultTmax) ? null : ultTmax, ultMot: ultMotivo, ultIni: ultInicio,
   hora: agoraTexto(), up: agora / 1000, ip: '—', rssi: 0, log: logBuf.slice(),
   sim: { geloTopo: F.geloT, geloBase: F.geloB, geloDreno: F.geloDr, agua: F.agua, tanque: F.tanque, fluxo: fluxoAtual,
-         dmpReal: F.dmpReal, portaFz: F.portaFz, portaRf: F.portaRf, fzReal: F.fz, rfReal: F.rf, evT: F.evT, evB: F.evB, dreno: F.dr },
+         dmpReal: F.dmpAng < 180, dmpAng: F.dmpAng, dmpChaveRuim: F.dmpChaveRuim, dmpChaveInv: F.dmpChaveInv, portaFz: F.portaFz, portaRf: F.portaRf, fzReal: F.fz, rfReal: F.rf, evT: F.evT, evB: F.evB, dreno: F.dr },
  };
 }
 function cmd(c) {
@@ -841,16 +911,15 @@ function cmd(c) {
  if (c === 'degelo') { if (estado === RESFRIANDO) { pedirDegelo('manual'); return 'Degelo solicitado' } return 'Já em degelo/gotejamento' }
  if (c === 'parar') { pararDegelo(agora); return 'ok' }
  if (c === 'testarDamper') { dmpTeste = true; logEvt('Teste do damper solicitado'); return 'ok' }
- if (c === 'corrigirDamper') { dmpAberto = !dmpAberto; logEvt(`Posição do damper corrigida manualmente: agora ${dmpAberto ? 'aberto' : 'fechado'}`); return 'ok' }
  if (c === 'reiniciar') { reiniciarControlador(); return 'Reiniciado (simulação)' }
  return 'comando desconhecido';
 }
 function reiniciarControlador() {
  // como no ESP: estado volta a Resfriando, mínimo desligado conta de novo; memória (Preferences) mantida
- comp = fan = res = false; dmpPulsando = false; dgPendente = false; emergencia = false; segUp = 0; deltaSeg = 0;
- [sFz, sRf, sEv].forEach(s => Object.assign(s, { t: NaN, ok: false, validou: false, ruins: 0, bons: 0, falha: 'iniciando' }));
+ comp = fan = res = false; dmpGirando = false; dmpFalha = false; dgPendente = false; emergencia = false; segUp = 0; deltaSeg = 0;
+ [sFz, sRf, sEv, sAmb].forEach(s => Object.assign(s, { t: NaN, ok: false, validou: false, ruins: 0, bons: 0, falha: 'iniciando' }));
  const base = ms; estado = RESFRIANDO; estadoDesde = base; compMudou = base - C.minOff * 60000; bootEsperaAte = base + C.espLig * 60000; dmpUltMov = base - C.dmpEsp * 1000 + 5000;
- logEvt(`Controlador iniciado; damper memorizado ${dmpAberto ? 'aberto' : 'fechado'}`);
+ logEvt('Controlador reiniciado (simulação)');
 }
 function configJson() { return { p: PARAMS.map(p => ({ k: p.k, l: p.l, u: p.u, v: C[p.k], min: p.min, max: p.max, st: p.st })), ssid: '', wuser: 'admin', wmodo: 1 } }
 function salvarCfg(b) {
@@ -876,7 +945,7 @@ const SIM = {
   const P = nome === 'original' ? { dgFim: 7, dgExtra: 0, gotej: 2 } : { dgFim: 10, dgExtra: 3, gotej: 10 };
   for (const k in P) { if (C[k] !== P[k]) logEvt(`Config: ${k} ${f2(C[k])} → ${f2(P[k])}`); C[k] = P[k] }
  },
- comecarQuente() { const f = novaFisica(true); f.falha = F.falha; F = f; dmpAberto = false; logEvt('Simulação: geladeira recém-ligada, tudo a ' + PHY.amb + ' °C') },
+ comecarQuente() { const f = novaFisica(true); f.falha = F.falha; F = f; logEvt('Simulação: geladeira recém-ligada, tudo a ' + PHY.amb + ' °C') },
  api: {
   estado: async () => estadoJson(),
   hist: async () => histJson(),
@@ -915,7 +984,7 @@ if (typeof module !== 'undefined') module.exports = SIM; else raiz.SIM = SIM;
 
  const alterna = (id, campo) => $(id).onclick = () => { SIM.F[campo] = !SIM.F[campo]; $(id).classList.toggle('on', SIM.F[campo]) };
  alterna('sPRf', 'portaRf'); alterna('sPFz', 'portaFz'); alterna('sGelo', 'geloPronto');
- $('sDmp').onclick = () => { SIM.F.dmpReal = !SIM.F.dmpReal };
+ alterna('sDmp', 'dmpChaveRuim'); alterna('sDmpInv', 'dmpChaveInv');
  document.querySelectorAll('[data-ntc]').forEach(s => s.onchange = () => { SIM.F.falha[s.dataset.ntc] = s.value; s.style.color = s.value == 'ok' ? '' : '#ff5d73' });
  $('sAmb').oninput = e => { SIM.PHY.amb = +e.target.value; $('sAmbV').textContent = e.target.value + ' °C' };
  $('sUmid').oninput = e => { SIM.PHY.umid = +e.target.value; $('sUmidV').textContent = (+e.target.value).toFixed(1).replace('.', ',') + '×' };
@@ -936,8 +1005,7 @@ if (typeof module !== 'undefined') module.exports = SIM; else raiz.SIM = SIM;
   $('sTq').textContent = g(s.tanque);
   $('sEv').textContent = s.evT.toFixed(1) + ' / ' + s.evB.toFixed(1) + ' °C';
   $('sDr').textContent = s.dreno.toFixed(1) + ' °C';
-  const alinhado = s.dmpReal === e.dmp;
-  $('sDm').innerHTML = (s.dmpReal ? 'aberto' : 'fechado') + ' / ' + (e.dmp ? 'aberto' : 'fechado') + (alinhado ? '' : ' <span class="ruim">≠</span>');
+  $('sDm').innerHTML = (s.dmpReal ? 'aberto' : 'fechado') + ' (' + s.dmpAng.toFixed(0) + '°) / ' + (e.dmp ? 'aberto' : 'fechado') + (e.dmpFalha ? ' <span class="ruim">FALHA</span>' : '');
   ['sPRf', 'sPFz', 'sGelo'].forEach((id, i) => $(id).classList.toggle('on', !!f[['portaRf', 'portaFz', 'geloPronto'][i]]));
   const dg = SIM.degelos.slice(-8).reverse();
   if (dg.length) $('sDg').innerHTML = dg.map(d => `<tr><td>${d.ini}</td><td>${d.dur ? Math.floor(d.dur / 60) + ' min ' + String(d.dur % 60).padStart(2, '0') + ' s' : 'em andamento'}</td>` +
@@ -964,7 +1032,7 @@ const t1 = v => v == null ? '--' : v.toFixed(1) + '°';
 let cfgAtual = {};
 
 /* ---------- medidores circulares ---------- */
-const GAUGES = { gFz:{nome:'Freezer',min:-32,max:5}, gRf:{nome:'Refrigerador',min:-4,max:16}, gEv:{nome:'Evaporador',min:-35,max:25} };
+const GAUGES = { gFz:{nome:'Freezer',min:-32,max:5}, gRf:{nome:'Refrigerador',min:-4,max:16}, gEv:{nome:'Evaporador',min:-35,max:25}, gAmb:{nome:'Ambiente',min:0,max:45} };
 const ARCO = 2 * Math.PI * 40 * 0.75;
 for (const id in GAUGES) {
  $(id).innerHTML = `<svg viewBox="0 0 100 100"><g transform="rotate(135 50 50)">
@@ -1006,6 +1074,11 @@ async function atualizar() {
 
  gauge('gFz', d.fz, d.fzSet, d.fzErr ? '⚠ ' + d.fzErr : d.fzPede ? 'pedindo frio' : 'satisfeito', d.fzErr ? 'err' : d.fzPede ? 'pede' : '');
  gauge('gRf', d.rf, d.rfSet, d.rfErr ? '⚠ ' + d.rfErr : d.rfPede ? 'pedindo frio' : 'satisfeito', d.rfErr ? 'err' : d.rfPede ? 'pede' : '');
+ { // ambiente: mostra o que o ajuste automático está fazendo
+  const aj = [];
+  if (d.ambAuto) { aj.push('degelo ×' + d.fatorDg.toFixed(2).replace('.', ',')); if (d.minOffAd >= 0.1) aj.push('compressor +' + d.minOffAd.toFixed(1).replace('.', ',') + ' min desl.') }
+  gauge('gAmb', d.amb, null, d.ambErr ? (d.ambErr == 'desligado' ? 'sem sensor' : '⚠ ' + d.ambErr) : aj.join(' · ') || 'sem ajuste', d.ambErr && d.ambErr != 'desligado' ? 'err' : d.alertaAmb ? 'err' : '');
+ }
  gauge('gEv', d.ev, d.estado == 'Degelo' ? d.dgFim : null, d.evErr ? '⚠ ' + d.evErr : d.estado == 'Degelo' ? 'alvo ' + d.dgFim + '°' : '', d.evErr ? 'err' : '');
  $('svFz').textContent = t1(d.fz); $('svRf').textContent = t1(d.rf);
  $('delta').textContent = d.delta == null ? '--' : d.delta.toFixed(1) + ' °C';
@@ -1024,8 +1097,8 @@ async function atualizar() {
 
  const chip = (id, on, c) => $(id).className = 'chip' + (on ? ' ' + (c || 'on') : '');
  chip('cComp', d.comp); chip('cFan', d.fan); chip('cRes', d.res, 'quente'); chip('cLuz', d.luz); chip('cGelo', d.gelo);
- chip('cDmp', d.dmp || d.dmpMov, d.dmpMov ? 'mov' : 'on');
- $('cDmp').lastChild.textContent = 'Damper ' + (d.dmpMov ? 'movendo' : d.dmp ? 'aberto' : 'fechado');
+ chip('cDmp', d.dmp || d.dmpMov || d.dmpFalha, d.dmpMov ? 'mov' : d.dmpFalha ? 'quente' : 'on');
+ $('cDmp').lastChild.textContent = 'Damper ' + (d.dmpMov ? 'girando' : d.dmpFalha ? 'FALHA' : d.dmp ? 'aberto' : 'fechado') + (d.dmpConf === false ? ' (sentido a confirmar)' : '');
 
  // geladeira animada
  // Um interruptor só para as duas portas: no ESP não se sabe qual abriu (destaca as duas);
@@ -1042,7 +1115,10 @@ async function atualizar() {
 
  // alerta de porta
  const a = []; if (d.porta) a.push('Porta aberta há ' + hm(d.portaSeg));
- $('alerta').style.display = a.length ? 'flex' : 'none'; $('alerta').className = d.alertaPorta ? 'forte' : ''; $('alertaTx').textContent = a.join(' · ');
+ if (d.dmpFalha) a.push('Damper não chega à posição (confira a chave / fio vermelho)');
+ if (d.dmpAlerta) a.push('Refrigerador não esfria com o damper (travado ou duto com gelo?)');
+ if (d.alertaAmb) a.push('Ambiente muito quente: ' + t1(d.amb));
+ $('alerta').style.display = a.length ? 'flex' : 'none'; $('alerta').className = d.alertaPorta || d.dmpFalha || d.dmpAlerta || d.alertaAmb ? 'forte' : ''; $('alertaTx').textContent = a.join(' · ');
 
  // degelo
  $('hcd').textContent = (d.compSegDg / 3600).toFixed(1) + ' de ' + d.dgHoras + ' h';
@@ -1090,7 +1166,7 @@ async function grafico() {
 }
 
 /* ---------- comandos ---------- */
-const MSG = { degelo:'Degelo solicitado', parar:'Degelo interrompido', testarDamper:'Damper vai se mover', corrigirDamper:'Posição memorizada invertida' };
+const MSG = { degelo:'Degelo solicitado', parar:'Degelo interrompido', testarDamper:'Damper vai se mover' };
 async function cmd(c) {
  try { const r = await API.cmd(c); toast(r && r != 'ok' ? r : MSG[c]) } catch (e) { toast('Falha ao enviar o comando') }
  setTimeout(atualizar, 300);
@@ -1102,9 +1178,10 @@ const GRUPOS = [
  ['Temperaturas', ['fzSet','fzHist','rfSet','rfHist']],
  ['Compressor', ['espLig','minOff','minOn']],
  ['Degelo', ['dgHoras','dgMaxH','dgFim','dgExtra','dgMax','dgSeg','dgSemSen','dgDelta','gotej','fanEvap','fanMax']],
- ['Damper', ['dmpPul','dmpEsp','dmpAuto']],
+ ['Damper', ['dmpAuto','dmpInv','dmpMax','dmpEsp']],
  ['Porta e gelo', ['portaOn','portaFan','portaAl','portaInv','geloInv']],
  ['Saídas', ['releHigh']],
+ ['Ambiente e API', ['ambOn','ambAuto','ambR25','ambBeta','ambRs','offAmb','apiAb']],
  ['Sensores NTC', ['r25','beta','rSerie','vcc','offFz','offRf','offEv','filtro']],
 ];
 async function abrirCfg() {

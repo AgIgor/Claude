@@ -25,15 +25,16 @@ struct Sensor {
   const char* nome;
   uint8_t pino;
   int offIdx;          // índice da correção em P[]
+  int rsIdx, r25Idx, betaIdx;  // índices do divisor e do NTC em P[]
   float t;             // temperatura filtrada
   float mv;            // última leitura em mV
   bool ok;             // válido (depois de 5 leituras boas)
   bool validou;        // já foi válido alguma vez (evita log de falha no boot)
   uint8_t ruins, bons;
   const char* falha;
-  Sensor(const char* n, uint8_t p, int off)
-    : nome(n), pino(p), offIdx(off), t(NAN), mv(0), ok(false), validou(false),
-      ruins(0), bons(0), falha("iniciando") {}
+  Sensor(const char* n, uint8_t p, int off, int rs, int r25, int beta)
+    : nome(n), pino(p), offIdx(off), rsIdx(rs), r25Idx(r25), betaIdx(beta), t(NAN), mv(0),
+      ok(false), validou(false), ruins(0), bons(0), falha("iniciando") {}
 };
 
 // Entrada digital com debounce

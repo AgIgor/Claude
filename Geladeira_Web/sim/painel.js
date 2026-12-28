@@ -23,7 +23,7 @@
 
  const alterna = (id, campo) => $(id).onclick = () => { SIM.F[campo] = !SIM.F[campo]; $(id).classList.toggle('on', SIM.F[campo]) };
  alterna('sPRf', 'portaRf'); alterna('sPFz', 'portaFz'); alterna('sGelo', 'geloPronto');
- $('sDmp').onclick = () => { SIM.F.dmpReal = !SIM.F.dmpReal };
+ alterna('sDmp', 'dmpChaveRuim'); alterna('sDmpInv', 'dmpChaveInv');
  document.querySelectorAll('[data-ntc]').forEach(s => s.onchange = () => { SIM.F.falha[s.dataset.ntc] = s.value; s.style.color = s.value == 'ok' ? '' : '#ff5d73' });
  $('sAmb').oninput = e => { SIM.PHY.amb = +e.target.value; $('sAmbV').textContent = e.target.value + ' °C' };
  $('sUmid').oninput = e => { SIM.PHY.umid = +e.target.value; $('sUmidV').textContent = (+e.target.value).toFixed(1).replace('.', ',') + '×' };
@@ -44,8 +44,7 @@
   $('sTq').textContent = g(s.tanque);
   $('sEv').textContent = s.evT.toFixed(1) + ' / ' + s.evB.toFixed(1) + ' °C';
   $('sDr').textContent = s.dreno.toFixed(1) + ' °C';
-  const alinhado = s.dmpReal === e.dmp;
-  $('sDm').innerHTML = (s.dmpReal ? 'aberto' : 'fechado') + ' / ' + (e.dmp ? 'aberto' : 'fechado') + (alinhado ? '' : ' <span class="ruim">≠</span>');
+  $('sDm').innerHTML = (s.dmpReal ? 'aberto' : 'fechado') + ' (' + s.dmpAng.toFixed(0) + '°) / ' + (e.dmp ? 'aberto' : 'fechado') + (e.dmpFalha ? ' <span class="ruim">FALHA</span>' : '');
   ['sPRf', 'sPFz', 'sGelo'].forEach((id, i) => $(id).classList.toggle('on', !!f[['portaRf', 'portaFz', 'geloPronto'][i]]));
   const dg = SIM.degelos.slice(-8).reverse();
   if (dg.length) $('sDg').innerHTML = dg.map(d => `<tr><td>${d.ini}</td><td>${d.dur ? Math.floor(d.dur / 60) + ' min ' + String(d.dur % 60).padStart(2, '0') + ' s' : 'em andamento'}</td>` +
