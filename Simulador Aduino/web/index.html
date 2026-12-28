@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulador Arduino</title><link rel="stylesheet" href="estilo.css"></head>
+<body>
+<header>
+  <strong>Simulador Arduino</strong>
+  <label>Placa <select id="placa"><option value="uno">Uno R3</option><option value="nano">Nano</option><option value="nano_old">Nano (bootloader antigo)</option></select></label>
+  <label>Abrir <select id="abrir"></select></label>
+  <button id="salvar">Salvar</button>
+  <span class="esp"></span>
+  <button id="rodar" class="pri">Compilar e rodar</button>
+  <button id="pausar" disabled>Pausar</button><button id="reset" disabled title="Botão RESET da placa">Reset</button>
+  <label>Velocidade <select id="vel"><option value="1">1×</option><option value="0.1">0,1×</option><option value="0.01">0,01×</option><option value="0.001">0,001×</option></select></label>
+</header>
+<main>
+  <aside id="paleta"><input id="busca" type="search" placeholder="Buscar componente" aria-label="Buscar componente"><div id="lista"></div></aside>
+  <section id="mesa" tabindex="0" aria-label="Bancada">
+    <div id="mundo"><div id="pecas"></div><svg id="fios"></svg></div>
+    <div id="dica" hidden></div><div id="modo" hidden></div>
+    <div id="props" hidden></div>
+    <div id="estado"><span id="stRel">Parado</span><span id="stVel"></span><span id="stI"></span><span id="stRam"></span><span id="stMem"></span></div>
+    <div id="zoom"><button data-z="-" aria-label="Diminuir zoom">−</button><button data-z="0">Ajustar</button><button data-z="+" aria-label="Aumentar zoom">+</button></div>
+  </section>
+  <section id="lado">
+    <div class="abas" role="tablist"><button data-aba="codigo" class="on">Código</button><button data-aba="saida">Compilação</button></div>
+    <div id="codigo" class="pag"><div class="linha"><label>Origem <select id="origem"><option value="">Sketch deste circuito</option></select></label><span id="envs"></span></div>
+      <div id="editor"></div><p id="projInfo" hidden></p>
+      <div class="linha"><label class="cresce">Bibliotecas <input id="libs" placeholder="uma por vírgula, ex.: adafruit/DHT sensor library"></label></div></div>
+    <pre id="saida" class="pag" hidden></pre>
+    <div class="abas"><button data-aba2="serial" class="on">Serial</button><button data-aba2="osc">Osciloscópio</button><button data-aba2="avisos">Avisos <b id="nAv"></b></button></div>
+    <div id="serial" class="pag2"><pre id="term"></pre><div class="linha"><input id="tx" class="cresce" placeholder="Enviar para a placa (Enter)" aria-label="Enviar para a placa">
+      <select id="fim" aria-label="Fim de linha"><option value="&#10;">\n</option><option value="&#13;&#10;">\r\n</option><option value="">sem fim</option></select>
+      <select id="baud" aria-label="Velocidade da serial"><option>4800</option><option>9600</option><option>19200</option><option>38400</option><option>57600</option><option selected>115200</option><option>250000</option></select><button id="limpar">Limpar</button></div><div id="avBaud" hidden></div></div>
+    <div id="osc" class="pag2" hidden><canvas id="tela"></canvas><div class="linha"><button id="addCanal">Adicionar canal</button><button id="delCanais">Remover canais</button>
+      <label>Janela <select id="janela"><option value="0.0002">200 µs</option><option value="0.001">1 ms</option><option value="0.005">5 ms</option><option value="0.02" selected>20 ms</option><option value="0.1">100 ms</option><option value="1">1 s</option><option value="5">5 s</option></select></label><span id="medidas"></span></div></div>
+    <div id="avisos" class="pag2" hidden></div>
+  </section>
+</main>
+<script type="module" src="dist/app.js"></script></body></html>

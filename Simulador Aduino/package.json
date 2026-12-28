@@ -1,0 +1,20 @@
+{
+  "name": "simulador-arduino",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Simulador de Arduino Uno/Nano: emula o ATmega328P e a parte elétrica do circuito",
+  "scripts": {
+    "build": "node construir.mjs",
+    "start": "node servidor.mjs",
+    "test": "node --test teste/"
+  },
+  "dependencies": {
+    "@codemirror/lang-cpp": "^6.0.0",
+    "@codemirror/theme-one-dark": "^6.0.0",
+    "@wokwi/elements": "^1.9.2",
+    "avr8js": "^0.21.2",
+    "codemirror": "^6.0.0"
+  },
+  "devDependencies": { "esbuild": "^0.28.2" }
+}
