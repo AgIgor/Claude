@@ -1,0 +1,19 @@
+{
+  "name": "mqtt-debug",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Debug MQTT: hospeda um broker ou conecta como cliente, com interface no navegador",
+  "scripts": {
+    "start": "node servidor.js",
+    "test": "node --test --test-force-exit teste/nucleo.test.js"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "dependencies": {
+    "aedes": "^2.2.0",
+    "mqtt": "^5.18.1",
+    "ws": "^8.23.4"
+  }
+}

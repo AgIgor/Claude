@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MQTT Debug</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%230b7a75'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<header>
+  <h1>MQTT Debug</h1>
+  <div id="situacao" class="situacao" role="status"><i></i><span>Abrindo…</span></div>
+  <button id="parar" hidden>Parar</button>
+</header>
+
+<main>
+  <aside>
+    <section id="ligar">
+      <div class="modos" role="group" aria-label="Modo">
+        <button type="button" data-modo="broker" aria-pressed="true">Hospedar broker</button>
+        <button type="button" data-modo="cliente" aria-pressed="false">Conectar em um</button>
+      </div>
+
+      <form id="fBroker">
+        <div class="par">
+          <label>Porta MQTT <input name="porta" type="number" min="1" max="65535" value="1883" required></label>
+          <label>Porta WebSocket <input name="portaWs" type="number" min="1" max="65535" placeholder="desligada"></label>
+        </div>
+        <div class="par">
+          <label>Usuário <input name="usuario" autocomplete="off" placeholder="sem login"></label>
+          <label>Senha <input name="senha" type="password" autocomplete="new-password"></label>
+        </div>
+        <label class="marca"><input name="soLocal" type="checkbox"> Aceitar só este computador</label>
+        <button class="principal">Iniciar broker</button>
+      </form>
+
+      <form id="fCliente" hidden>
+        <div class="linha">
+          <select id="perfis" aria-label="Conexões salvas"><option value="">Conexões salvas</option></select>
+          <button type="button" id="salvarPerfil">Salvar</button>
+          <button type="button" id="apagarPerfil" disabled>Apagar</button>
+        </div>
+        <div class="par proto">
+          <label>Protocolo
+            <select name="protocolo">
+              <option value="mqtt">mqtt</option><option value="mqtts">mqtts (TLS)</option>
+              <option value="ws">ws</option><option value="wss">wss (TLS)</option>
+            </select></label>
+          <label>Porta <input name="porta" type="number" min="1" max="65535" value="1883" required></label>
+        </div>
+        <label>Endereço do broker <input name="host" required placeholder="192.168.0.10" autocomplete="off" spellcheck="false"></label>
+        <label data-so="ws">Caminho <input name="caminho" value="/mqtt" spellcheck="false"></label>
+        <div class="par">
+          <label>Usuário <input name="usuario" autocomplete="off"></label>
+          <label>Senha <input name="senha" type="password" autocomplete="new-password"></label>
+        </div>
+        <div class="par">
+          <label>Client ID <input name="clientId" placeholder="automático" autocomplete="off" spellcheck="false"></label>
+          <label>Versão <select name="versao"><option value="4">3.1.1</option><option value="5">5.0</option></select></label>
+        </div>
+        <label>Assinar <input name="assinar" value="#" spellcheck="false" placeholder="vários separados por vírgula"></label>
+        <label class="marca" data-so="tls"><input name="inseguro" type="checkbox"> Aceitar qualquer certificado</label>
+        <button class="principal">Conectar</button>
+      </form>
+      <p class="erro" id="erroLigar" role="alert"></p>
+    </section>
+
+    <section id="ligado" hidden>
+      <h2 id="tituloLigado"></h2>
+      <div id="resumo"></div>
+      <div id="blocoAssin" hidden>
+        <h3>Assinaturas</h3>
+        <ul id="assinaturas" class="lista"></ul>
+        <form id="fAssinar" class="linha">
+          <input name="topico" required placeholder="casa/+/temp" aria-label="Tópico para assinar" spellcheck="false" autocomplete="off">
+          <select name="qos" aria-label="QoS"><option>0</option><option>1</option><option>2</option></select>
+          <button>Assinar</button>
+        </form>
+        <p class="erro" id="erroAssinar" role="alert"></p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Publicar</h2>
+      <form id="fPublicar">
+        <label>Tópico <input name="topico" required list="topicosVistos" spellcheck="false" autocomplete="off"></label>
+        <datalist id="topicosVistos"></datalist>
+        <label>Mensagem <textarea name="carga" rows="4" spellcheck="false"></textarea></label>
+        <div class="linha opcoes">
+          <label>Formato <select name="formato"><option value="texto">Texto</option><option value="hex">Hex</option></select></label>
+          <label>QoS <select name="qos"><option>0</option><option>1</option><option>2</option></select></label>
+          <label class="marca"><input name="reter" type="checkbox"> Reter</label>
+        </div>
+        <div class="linha">
+          <button class="principal">Publicar</button>
+          <button type="button" id="repetir">Repetir a cada</button>
+          <input name="ms" type="number" min="50" value="1000" aria-label="Intervalo em milissegundos"> ms
+        </div>
+        <p id="repetindo" class="nota" hidden></p>
+        <p class="erro" id="erroPublicar" role="alert"></p>
+      </form>
+      <details id="blocoSalvas">
+        <summary>Mensagens salvas</summary>
+        <ul id="salvas" class="lista"></ul>
+        <button type="button" id="salvarMsg">Salvar a mensagem acima</button>
+      </details>
+    </section>
+  </aside>
+
+  <div class="centro">
+    <nav>
+      <button data-aba="mensagens" aria-pressed="true">Mensagens</button>
+      <button data-aba="topicos" aria-pressed="false">Tópicos <b id="nTopicos"></b></button>
+      <button data-aba="clientes" aria-pressed="false" hidden>Clientes <b id="nClientes"></b></button>
+      <span class="taxa" id="taxa"></span>
+    </nav>
+
+    <div class="barra">
+      <input id="filtro" type="search" placeholder="Filtrar por tópico (casa/+/temp), texto ou cliente" aria-label="Filtrar" spellcheck="false">
+      <label class="marca" data-na="mensagens"><input type="checkbox" id="verEventos" checked> Eventos</label>
+      <button id="pausar" data-na="mensagens" aria-pressed="false">Pausar</button>
+      <button id="limpar">Limpar</button>
+      <select id="exportar" aria-label="Exportar"><option value="">Exportar</option><option value="csv">CSV</option><option value="json">JSON</option></select>
+    </div>
+
+    <div class="area">
+      <div id="mensagens" class="aba" tabindex="0"></div>
+      <div id="topicos" class="aba" hidden></div>
+      <div id="clientes" class="aba" hidden></div>
+      <section id="detalhe" hidden aria-label="Detalhes da mensagem"></section>
+    </div>
+  </div>
+</main>
+<script type="module" src="painel.js"></script>
+</body>
+</html>
