@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Casa MQTT</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f4,#101413);--card:light-dark(#fff,#1a201e);--ink:light-dark(#17201d,#eaf0ed);--dim:light-dark(#5b6863,#9babA5);--soft:light-dark(#e6ebe9,#28302d);--cor:light-dark(#0b6e55,#3fc79f);--sobre:light-dark(#fff,#06231a);--mal:light-dark(#b3261e,#ff9d94)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,'Segoe UI',sans-serif}
+main{max-width:1040px;margin:0 auto;padding:20px 20px 60px}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:22px}
+h1{font-size:24px;margin:0;letter-spacing:-.01em}h2{font-size:18px;margin:0;overflow-wrap:anywhere}h3{font-size:16px;margin:20px 0 6px}
+p{margin:0 0 14px;max-width:60ch}.dim{color:var(--dim);font-size:14px}.mal{color:var(--mal)}
+#rede{margin-right:auto}
+button,input,select{font:inherit;color:inherit;border:0;border-radius:10px;min-height:44px}
+button{background:var(--soft);padding:0 16px;font-weight:600;cursor:pointer}button.cor{background:var(--cor);color:var(--sobre)}button.mal{background:none;color:var(--mal)}button:disabled{opacity:.5;cursor:default}
+input,select{background:var(--soft);padding:0 12px;width:100%}
+:focus-visible{outline:2px solid var(--cor);outline-offset:2px}
+#lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:16px;align-items:start}
+.ap{background:var(--card);border-radius:16px;padding:16px 18px}
+.ap>div:first-child{display:flex;align-items:center;gap:10px;margin-bottom:6px}.ap h2{flex:1}
+.ap.fora .campos{opacity:.55}
+.linha{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:48px}.linha>span:first-child{flex:none;max-width:60%}
+.linha b{font-variant-numeric:tabular-nums;overflow-wrap:anywhere;text-align:right}
+.linha input[type=range]{padding:0;accent-color:var(--cor);min-width:0}.linha output{min-width:4.5ch;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.linha .faixa{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.linha select,.linha input:not([type]){width:auto;max-width:55%}
+.chave{appearance:none;width:52px;min-height:30px;height:30px;padding:0;border-radius:15px;background:var(--dim);position:relative;cursor:pointer;flex:none;transition:background .15s}
+.chave::after{content:'';position:absolute;inset:4px auto 4px 4px;width:22px;border-radius:50%;background:#fff;transition:transform .15s}.chave:checked{background:var(--cor)}.chave:checked::after{transform:translateX(22px)}
+.vazio{padding:48px 0}
+dialog{border:0;border-radius:18px;background:var(--card);color:var(--ink);padding:24px;width:min(460px,calc(100vw - 32px))}dialog::backdrop{background:#0008}
+dialog h2{margin-bottom:12px}label{display:block;margin-bottom:14px}label>span{display:block;font-size:14px;color:var(--dim);margin-bottom:4px}
+label.op{display:flex;gap:10px;align-items:center}label.op input{width:20px;min-height:20px;accent-color:var(--cor)}label.op span{margin:0;color:inherit;font-size:16px}
+.pe{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end;margin-top:18px}
+.codigo{font:600 24px/1.3 ui-monospace,Consolas,monospace;background:var(--soft);border-radius:12px;padding:14px;text-align:center;margin-bottom:14px;user-select:all}
+#aviso{position:fixed;left:50%;bottom:24px;translate:-50% 0;background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 18px;max-width:calc(100vw - 32px)}#aviso:empty{display:none}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Casa</h1><span id="rede" class="dim" role="status"></span><button id="ajustes">Ajustes</button><button id="mais" class="cor">Adicionar aparelho</button></header>
+<div id="lista"></div>
+</main>
+<div id="aviso" role="status"></div>
+<dialog id="d"></dialog>
+<script type="module" src="painel.js"></script>
+</body>
+</html>

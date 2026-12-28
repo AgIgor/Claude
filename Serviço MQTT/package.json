@@ -1,0 +1,16 @@
+{
+  "name": "casa-mqtt",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Troca de dados entre aparelhos por MQTT, cifrada de ponta a ponta",
+  "scripts": {
+    "start": "node servidor.js",
+    "test": "node --test --test-force-exit teste/casa.test.js"
+  },
+  "engines": { "node": ">=22.19.0" },
+  "devDependencies": {
+    "aedes": "^2.2.0",
+    "ws": "^8.23.4"
+  }
+}

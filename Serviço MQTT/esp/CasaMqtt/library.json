@@ -1,0 +1,11 @@
+{
+  "name": "CasaMqtt",
+  "version": "1.0.0",
+  "description": "Troca de dados entre aparelhos por MQTT, cifrada de ponta a ponta (ECDH P-256 + AES-256-GCM)",
+  "frameworks": "arduino",
+  "platforms": ["espressif8266", "espressif32"],
+  "dependencies": [
+    { "owner": "256dpi", "name": "MQTT", "version": "^2.5.2" },
+    { "owner": "bblanchon", "name": "ArduinoJson", "version": "^7.2.1" }
+  ]
+}
