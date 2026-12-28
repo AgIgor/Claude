@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel principal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="painel-runtime.js" defer></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; background: #0B0D10; color: #F2F4F7; font-family: 'Barlow Semi Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="height: 112px; box-sizing: border-box; padding: 18px 40px 0 40px; display: flex; flex-direction: row; align-items: center; justify-content: space-between; gap: 16px">
+<button type="button" aria-label="Seta esquerda" aria-pressed="{{setaEsq.pressed}}" onClick="{{setaEsq.toggle}}" style="width: 88px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{setaEsq.border}}; color: {{setaEsq.color}}; cursor: pointer; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M3 12 L11 4 V9 H21 V15 H11 V20 Z"></path></svg>
+</button>
+
+<div style="display: flex; flex-direction: row; gap: 12px; align-items: center">
+<button type="button" aria-pressed="{{farolBaixo.pressed}}" onClick="{{farolBaixo.toggle}}" style="width: 84px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{farolBaixo.border}}; color: {{farolBaixo.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5 C19 5 21 9 21 12 C21 15 19 19 13 19 Z"></path><path d="M10 7 L3 9"></path><path d="M10 12 L3 14"></path><path d="M10 17 L3 19"></path></svg>
+<span style="font-size: 13px; color: #8A95A3">Farol baixo</span>
+</button>
+<button type="button" aria-pressed="{{farolAlto.pressed}}" onClick="{{farolAlto.toggle}}" style="width: 84px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{farolAlto.border}}; color: {{farolAlto.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 5 C19 5 21 9 21 12 C21 15 19 19 13 19 Z"></path><path d="M10 7 H3"></path><path d="M10 12 H3"></path><path d="M10 17 H3"></path></svg>
+<span style="font-size: 13px; color: #8A95A3">Farol alto</span>
+</button>
+<button type="button" aria-pressed="{{alerta.pressed}}" onClick="{{alerta.toggle}}" style="width: 84px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{alerta.border}}; color: {{alerta.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 L22 20 H2 Z"></path><path d="M12 10 L16 17 H8 Z"></path></svg>
+<span style="font-size: 13px; color: #8A95A3">Pisca-alerta</span>
+</button>
+<button type="button" aria-pressed="{{freio.pressed}}" onClick="{{freio.toggle}}" style="width: 84px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{freio.border}}; color: {{freio.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"></circle><path d="M4.5 6 A9.5 9.5 0 0 0 4.5 18"></path><path d="M19.5 6 A9.5 9.5 0 0 1 19.5 18"></path><path d="M12 9 V12.5"></path><path d="M12 15 V15.2"></path></svg>
+<span style="font-size: 13px; color: #8A95A3">Freio de mão</span>
+</button>
+<button type="button" aria-pressed="{{bateria.pressed}}" onClick="{{bateria.toggle}}" style="width: 84px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{bateria.border}}; color: {{bateria.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 H21 V19 H3 Z"></path><path d="M6 8 V5.5 H9 V8"></path><path d="M15 8 V5.5 H18 V8"></path><path d="M6 13.5 H9"></path><path d="M15 13.5 H18"></path><path d="M16.5 12 V15"></path></svg>
+<span style="font-size: 13px; color: #8A95A3">Bateria</span>
+</button>
+<button type="button" aria-pressed="{{oleo.pressed}}" onClick="{{oleo.toggle}}" style="width: 84px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{oleo.border}}; color: {{oleo.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5 H7 L9 12 H15 L20.5 9 L17 17 H8 V13 L2.5 12 Z"></path><path d="M21.5 13 V15.5"></path></svg>
+<span style="font-size: 13px; color: #8A95A3">Óleo</span>
+</button>
+<button type="button" aria-pressed="{{temp.pressed}}" onClick="{{temp.toggle}}" style="width: 84px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{temp.border}}; color: {{temp.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V13.5"></path><path d="M12 6 H15.5"></path><path d="M12 9.5 H15.5"></path><circle cx="12" cy="15.5" r="2"></circle><path d="M3 20 C5 18.5 7 21.5 9 20"></path><path d="M15 20 C17 18.5 19 21.5 21 20"></path></svg>
+<span style="font-size: 13px; color: #8A95A3">Temperatura</span>
+</button>
+<button type="button" aria-pressed="{{injecao.pressed}}" onClick="{{injecao.toggle}}" style="width: 84px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{injecao.border}}; color: {{injecao.color}}; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9 H16 L18 11 H20.5 V17 H18 L16 19 H9 L6 16 Z"></path><path d="M9 6 H14"></path><path d="M11.5 6 V9"></path><path d="M3 11 V16"></path><path d="M3 13.5 H6"></path></svg>
+<span style="font-size: 13px; color: #8A95A3">Injeção</span>
+</button>
+</div>
+
+<button type="button" aria-label="Seta direita" aria-pressed="{{setaDir.pressed}}" onClick="{{setaDir.toggle}}" style="width: 88px; height: 76px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{setaDir.border}}; color: {{setaDir.color}}; cursor: pointer; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="currentColor"><path d="M21 12 L13 4 V9 H3 V15 H13 V20 Z"></path></svg>
+</button>
+</div>
+
+<div style="flex-grow: 1; display: flex; flex-direction: row; align-items: center; justify-content: space-between; padding: 0 40px; gap: 24px">
+
+<div style="position: relative; width: 400px; height: 400px; flex-shrink: 0">
+<svg role="img" aria-label="Velocímetro" width="400" height="400" viewBox="0 0 400 400" fill="none" style="position: absolute; left: 0; top: 0">
+<path d="M79.79 320.21 A170 170 0 1 1 320.21 320.21" stroke="#1C2128" stroke-width="14" stroke-linecap="round"></path>
+<path d="M79.79 320.21 A170 170 0 1 1 320.21 320.21" stroke-width="14" stroke-linecap="round" style="stroke: {{accent}}; stroke-dasharray: {{speedDash}}"></path>
+<path d="M91.11 308.89 A154 154 0 1 1 308.89 308.89" stroke="#5E6875" stroke-width="8" stroke-dasharray="2 30.99" stroke-dashoffset="1"></path>
+</svg>
+<sc-for list="{{speedTicks}}" as="tk" hint-placeholder-count="12">
+<div style="position: absolute; left: {{tk.x}}px; top: {{tk.y}}px; transform: translate(-50%, -50%); font-size: 20px; color: #9AA5B1">{{tk.label}}</div>
+</sc-for>
+<div style="position: absolute; left: 0; top: 122px; width: 400px; display: flex; flex-direction: column; align-items: center; gap: 0px">
+<div style="font-size: 112px; line-height: 112px; font-weight: 600; letter-spacing: -2px">{{speedText}}</div>
+<div style="font-size: 22px; color: #9AA5B1; letter-spacing: 2px">km/h</div>
+</div>
+</div>
+
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 22px">
+<div style="font-size: 44px; line-height: 44px; font-weight: 500">{{clock}}</div>
+<div style="width: 100%; box-sizing: border-box; padding: 14px 16px; border-radius: 14px; background: #14181D; border: 1px solid {{msgColor}}; color: {{msgColor}}; font-size: 24px; font-weight: 500; text-align: center">{{msg}}</div>
+<div style="width: 100%; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: row; justify-content: space-between; font-size: 18px; color: #9AA5B1"><span>Combustível</span><span style="color: #F2F4F7">62%</span></div>
+<div style="height: 12px; border-radius: 6px; background: #1C2128; overflow: hidden"><div style="width: 62%; height: 12px; border-radius: 6px; background: {{accent}}"></div></div>
+</div>
+<div style="width: 100%; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: row; justify-content: space-between; font-size: 18px; color: #9AA5B1"><span>Temperatura do motor</span><span style="color: #F2F4F7">90 °C</span></div>
+<div style="height: 12px; border-radius: 6px; background: #1C2128; overflow: hidden"><div style="width: 50%; height: 12px; border-radius: 6px; background: {{accent}}"></div></div>
+</div>
+</div>
+
+<div style="position: relative; width: 400px; height: 400px; flex-shrink: 0">
+<svg role="img" aria-label="Conta-giros" width="400" height="400" viewBox="0 0 400 400" fill="none" style="position: absolute; left: 0; top: 0">
+<path d="M79.79 320.21 A170 170 0 1 1 320.21 320.21" stroke="#1C2128" stroke-width="14" stroke-linecap="round"></path>
+<path d="M79.79 320.21 A170 170 0 1 1 320.21 320.21" stroke="#FF4D4F" stroke-width="14" stroke-dasharray="0 650.9 150.2 1100"></path>
+<path d="M79.79 320.21 A170 170 0 1 1 320.21 320.21" stroke-width="14" stroke-linecap="round" style="stroke: {{accent}}; stroke-dasharray: {{rpmDash}}"></path>
+<path d="M91.11 308.89 A154 154 0 1 1 308.89 308.89" stroke="#5E6875" stroke-width="8" stroke-dasharray="2 43.36" stroke-dashoffset="1"></path>
+</svg>
+<sc-for list="{{rpmTicks}}" as="tk" hint-placeholder-count="9">
+<div style="position: absolute; left: {{tk.x}}px; top: {{tk.y}}px; transform: translate(-50%, -50%); font-size: 20px; color: #9AA5B1">{{tk.label}}</div>
+</sc-for>
+<div style="position: absolute; left: 0; top: 122px; width: 400px; display: flex; flex-direction: column; align-items: center; gap: 0px">
+<div style="font-size: 112px; line-height: 112px; font-weight: 600; letter-spacing: -2px">{{rpmText}}</div>
+<div style="font-size: 22px; color: #9AA5B1; letter-spacing: 2px">x1000 rpm</div>
+</div>
+</div>
+
+</div>
+
+<div style="height: 84px; box-sizing: border-box; padding: 0 40px 20px 40px; display: flex; flex-direction: row; align-items: center; justify-content: space-between; font-size: 20px; color: #9AA5B1">
+<div style="display: flex; flex-direction: row; gap: 10px; align-items: baseline"><span>Odômetro</span><span style="font-size: 26px; color: #F2F4F7; font-weight: 500">84.512 km</span></div>
+<div style="display: flex; flex-direction: row; gap: 10px; align-items: baseline"><span>Parcial</span><span style="font-size: 26px; color: #F2F4F7; font-weight: 500">127,4 km</span></div>
+<div style="display: flex; flex-direction: row; gap: 10px; align-items: baseline"><span>Tensão</span><span style="font-size: 26px; color: #F2F4F7; font-weight: 500">13,8 V</span></div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#38BDF8","options":["#38BDF8","#F4F4F5","#A78BFA"]},"simular":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  state = { now: Date.now(), esq: false, dir: false, alerta: false, farolBaixo: true, farolAlto: false, freio: false, bateria: false, oleo: false, temp: false, injecao: false };
+
+  componentDidMount() {
+    this._timer = setInterval(() => this.setState({ now: Date.now() }), 80);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this._timer);
+  }
+
+  renderVals() {
+    const s = this.state || {};
+    const now = s.now || 0;
+    const blink = Math.floor(now / 400) % 2 === 0;
+    const accent = this.props.accent ?? '#38BDF8';
+    const sim = this.props.simular ?? true;
+
+    let speed = 0;
+    let rpm = 850;
+    if (sim) {
+      const t = now / 1000;
+      speed = Math.max(0, 78 + 52 * Math.sin(t * 0.31) + 18 * Math.sin(t * 0.83));
+      const gear = Math.min(3, Math.floor(speed / 38));
+      rpm = 1300 + ((speed - gear * 38) / 38) * 2600;
+    }
+
+    const ARC = 801.1;
+    const dash = (frac) => (ARC * Math.max(0, Math.min(1, frac))).toFixed(1) + ' 1100';
+
+    const ticks = (max, step, div) => {
+      const out = [];
+      for (let v = 0; v <= max; v += step) {
+        const a = (135 + 270 * v / max) * Math.PI / 180;
+        out.push({ label: String(v / div), x: (200 + 122 * Math.cos(a)).toFixed(1), y: (200 + 122 * Math.sin(a)).toFixed(1) });
+      }
+      return out;
+    };
+
+    const OFF = '#5E6875';
+    const LINE = '#222831';
+    const light = (key, color, lit) => {
+      const on = lit === undefined ? !!s[key] : lit;
+      return {
+        color: on ? color : OFF,
+        border: on ? color : LINE,
+        pressed: !!s[key],
+        toggle: () => this.setState({ [key]: !s[key] })
+      };
+    };
+
+    const setaEsq = light('esq', '#3DDC84', (s.esq || s.alerta) && blink);
+    setaEsq.toggle = () => this.setState({ esq: !s.esq, dir: false });
+    const setaDir = light('dir', '#3DDC84', (s.dir || s.alerta) && blink);
+    setaDir.toggle = () => this.setState({ dir: !s.dir, esq: false });
+
+    let msg = 'Sistemas OK';
+    let msgColor = '#9AA5B1';
+    if (s.oleo) { msg = 'Pressão do óleo baixa'; msgColor = '#FF6B6D'; }
+    else if (s.temp) { msg = 'Motor superaquecendo'; msgColor = '#FF6B6D'; }
+    else if (s.bateria) { msg = 'Falha na carga da bateria'; msgColor = '#FF6B6D'; }
+    else if (s.freio) { msg = 'Freio de mão acionado'; msgColor = '#FF6B6D'; }
+    else if (s.injecao) { msg = 'Verificar injeção'; msgColor = '#FFB020'; }
+    else if (s.alerta) { msg = 'Pisca-alerta ligado'; msgColor = '#FF6B6D'; }
+    else if (s.farolAlto) { msg = 'Farol alto ligado'; msgColor = '#6CB4FF'; }
+
+    const d = new Date(now);
+    const pad = (n) => String(n).padStart(2, '0');
+
+    return {
+      accent,
+      speedText: String(Math.round(speed)),
+      rpmText: (rpm / 1000).toFixed(1).replace('.', ','),
+      speedDash: dash(speed / 220),
+      rpmDash: dash(rpm / 8000),
+      speedTicks: ticks(220, 20, 1),
+      rpmTicks: ticks(8, 1, 1),
+      clock: pad(d.getHours()) + ':' + pad(d.getMinutes()),
+      msg,
+      msgColor,
+      setaEsq,
+      setaDir,
+      farolBaixo: light('farolBaixo', '#3DDC84'),
+      farolAlto: light('farolAlto', '#6CB4FF'),
+      alerta: light('alerta', '#FF6B6D', !!s.alerta && blink),
+      freio: light('freio', '#FF6B6D'),
+      bateria: light('bateria', '#FF6B6D'),
+      oleo: light('oleo', '#FF6B6D'),
+      temp: light('temp', '#FF6B6D'),
+      injecao: light('injecao', '#FFB020')
+    };
+  }
+}
+</script>
+</body>
+</html>

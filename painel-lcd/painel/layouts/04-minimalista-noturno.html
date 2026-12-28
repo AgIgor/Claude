@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel minimalista noturno</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="painel-runtime.js" defer></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div style="width: 1280px; height: 720px; box-sizing: border-box; padding: 40px 48px 32px 48px; background: #000000; color: #F2F4F7; font-family: 'Barlow Semi Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden">
+
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="position: relative; height: 14px; border-radius: 7px; background: #1C2128; overflow: hidden">
+<div style="position: absolute; right: 0; top: 0; width: 18.75%; height: 14px; background: #FF4D4F"></div>
+<div style="position: absolute; left: 0; top: 0; width: {{rpmPct}}; height: 14px; border-radius: 7px; background: {{cor}}"></div>
+</div>
+<div style="display: flex; flex-direction: row; justify-content: space-between; font-size: 20px; color: #9AA5B1">
+<span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: row; align-items: center; justify-content: space-between">
+<div style="width: 240px; display: flex; flex-direction: column; gap: 22px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 20px; color: #9AA5B1">Combustível</div>
+<div style="font-size: 48px; line-height: 48px; font-weight: 500">62%</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 20px; color: #9AA5B1">Rotação</div>
+<div style="font-size: 48px; line-height: 48px; font-weight: 500">{{rpmText}}</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; align-items: center">
+<div style="font-size: 320px; line-height: 290px; font-weight: 600; letter-spacing: -8px; color: {{cor}}">{{speedText}}</div>
+<div style="font-size: 28px; color: #9AA5B1; letter-spacing: 3px">km/h</div>
+</div>
+
+<div style="width: 240px; display: flex; flex-direction: column; align-items: flex-end; gap: 22px">
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<div style="font-size: 20px; color: #9AA5B1">Motor</div>
+<div style="font-size: 48px; line-height: 48px; font-weight: 500">90 °C</div>
+</div>
+<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<div style="font-size: 20px; color: #9AA5B1">Hora</div>
+<div style="font-size: 48px; line-height: 48px; font-weight: 500">{{clock}}</div>
+</div>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: row; justify-content: center; gap: 14px">
+<sc-for list="{{lights}}" as="l" hint-placeholder-count="6">
+<button type="button" aria-label="{{l.name}}" aria-pressed="{{l.pressed}}" onClick="{{l.toggle}}" style="width: 84px; height: 68px; padding: 0; border-radius: 14px; background: #000000; border: 1px solid {{l.border}}; color: {{l.color}}; cursor: pointer; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="fill: {{l.fill}}"><path data-bind-d="{{l.d}}"></path></svg>
+</button>
+</sc-for>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"cor":{"editor":"color","default":"#FFB020","options":["#FFB020","#FF6B6D","#F4F4F5"]},"simular":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  state = { now: Date.now(), esq: false, dir: false, alerta: false, baixo: true, alto: false, freio: false };
+
+  componentDidMount() {
+    this._timer = setInterval(() => this.setState({ now: Date.now() }), 80);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this._timer);
+  }
+
+  renderVals() {
+    const s = this.state || {};
+    const now = s.now || 0;
+    const blink = Math.floor(now / 400) % 2 === 0;
+    const cor = this.props.cor ?? '#FFB020';
+    const sim = this.props.simular ?? true;
+
+    let speed = 0;
+    let rpm = 850;
+    if (sim) {
+      const t = now / 1000;
+      speed = Math.max(0, 78 + 52 * Math.sin(t * 0.31) + 18 * Math.sin(t * 0.83));
+      const gear = Math.min(3, Math.floor(speed / 38));
+      rpm = 1300 + ((speed - gear * 38) / 38) * 2600;
+    }
+
+    const OFF = '#5E6875';
+    const LINE = '#222831';
+    const lamp = 'M13 5 C19 5 21 9 21 12 C21 15 19 19 13 19 Z ';
+    const light = (key, name, color, d, lit, filled, extra) => {
+      const isOn = lit === undefined ? !!s[key] : lit;
+      return {
+        name, d,
+        color: isOn ? color : OFF,
+        border: isOn ? color : LINE,
+        fill: filled ? 'currentColor' : 'none',
+        pressed: !!s[key],
+        toggle: () => this.setState(Object.assign({ [key]: !this.state[key] }, extra || {}))
+      };
+    };
+
+    const d = new Date(now);
+    const pad = (n) => String(n).padStart(2, '0');
+
+    return {
+      cor,
+      speedText: String(Math.round(speed)),
+      rpmText: String(Math.round(rpm / 10) * 10),
+      rpmPct: Math.min(100, rpm / 8000 * 100).toFixed(1) + '%',
+      clock: pad(d.getHours()) + ':' + pad(d.getMinutes()),
+      lights: [
+        light('esq', 'Seta esquerda', '#3DDC84', 'M3 12 L11 4 V9 H21 V15 H11 V20 Z', !!(s.esq || s.alerta) && blink, true, { dir: false }),
+        light('baixo', 'Farol baixo', '#3DDC84', lamp + 'M10 7 L3 9 M10 12 L3 14 M10 17 L3 19'),
+        light('alto', 'Farol alto', '#6CB4FF', lamp + 'M10 7 H3 M10 12 H3 M10 17 H3'),
+        light('alerta', 'Pisca-alerta', '#FF6B6D', 'M12 3 L22 20 H2 Z M12 10 L16 17 H8 Z', !!s.alerta && blink),
+        light('freio', 'Freio de mão', '#FF6B6D', 'M6 12 A6 6 0 1 0 18 12 A6 6 0 1 0 6 12 M4.5 6 A9.5 9.5 0 0 0 4.5 18 M19.5 6 A9.5 9.5 0 0 1 19.5 18 M12 9 V12.5 M12 15 V15.2'),
+        light('dir', 'Seta direita', '#3DDC84', 'M21 12 L13 4 V9 H3 V15 H13 V20 Z', !!(s.dir || s.alerta) && blink, true, { esq: false })
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

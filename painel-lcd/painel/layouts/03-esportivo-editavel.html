@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel esportivo editável</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="painel-runtime.js" defer></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+button{font:inherit}
+</style>
+</helmet>
+<div onPointerMove="{{move}}" onPointerUp="{{up}}" onPointerCancel="{{up}}" style="position: relative; width: 1280px; height: 720px; box-sizing: border-box; background: #0B0D10; color: #F2F4F7; font-family: 'Barlow Semi Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums; overflow: hidden; user-select: none; -webkit-user-select: none">
+
+<div onPointerDown="{{w.luzes.down}}" style="position: absolute; left: {{w.luzes.x}}px; top: {{w.luzes.y}}px; width: 482px; height: 64px; transform: scale({{w.luzes.s}}); transform-origin: top left; opacity: {{w.luzes.op}}; outline: {{w.luzes.outline}}; outline-offset: 6px; border-radius: 12px; touch-action: none; cursor: {{cursor}}; display: flex; flex-direction: row; gap: 10px">
+<sc-for list="{{lights}}" as="l" hint-placeholder-count="6">
+<button type="button" aria-label="{{l.name}}" aria-pressed="{{l.pressed}}" onClick="{{l.toggle}}" style="width: 72px; height: 64px; padding: 0; border-radius: 14px; background: #14181D; border: 1px solid {{l.border}}; color: {{l.color}}; cursor: inherit; display: flex; align-items: center; justify-content: center">
+<svg aria-hidden="true" width="36" height="36" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="fill: {{l.fill}}"><path data-bind-d="{{l.d}}"></path></svg>
+</button>
+</sc-for>
+</div>
+
+<div onPointerDown="{{w.info.down}}" style="position: absolute; left: {{w.info.x}}px; top: {{w.info.y}}px; width: 280px; height: 200px; box-sizing: border-box; transform: scale({{w.info.s}}); transform-origin: top left; opacity: {{w.info.op}}; outline: {{w.info.outline}}; outline-offset: 6px; border-radius: 12px; touch-action: none; cursor: {{cursor}}; display: flex; flex-direction: column; justify-content: center; gap: 26px">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: row; justify-content: space-between; font-size: 20px; color: #9AA5B1"><span>Combustível</span><span style="color: #F2F4F7">62%</span></div>
+<div style="height: 14px; border-radius: 7px; background: #1C2128; overflow: hidden"><div style="width: 62%; height: 14px; border-radius: 7px; background: {{accent}}"></div></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-direction: row; justify-content: space-between; font-size: 20px; color: #9AA5B1"><span>Temperatura do motor</span><span style="color: #F2F4F7">90 °C</span></div>
+<div style="height: 14px; border-radius: 7px; background: #1C2128; overflow: hidden"><div style="width: 50%; height: 14px; border-radius: 7px; background: {{accent}}"></div></div>
+</div>
+</div>
+
+<div onPointerDown="{{w.tach.down}}" style="position: absolute; left: {{w.tach.x}}px; top: {{w.tach.y}}px; width: 420px; height: 420px; transform: scale({{w.tach.s}}); transform-origin: top left; opacity: {{w.tach.op}}; outline: {{w.tach.outline}}; outline-offset: 6px; border-radius: 12px; touch-action: none; cursor: {{cursor}}">
+<svg role="img" aria-label="Conta-giros com velocidade" width="420" height="420" viewBox="0 0 420 420" fill="none" style="position: absolute; left: 0; top: 0">
+<path d="M82.72 337.28 A180 180 0 1 1 337.28 337.28" stroke="#1C2128" stroke-width="18" stroke-linecap="round"></path>
+<path d="M82.72 337.28 A180 180 0 1 1 337.28 337.28" stroke="#FF4D4F" stroke-width="18" stroke-dasharray="0 689.2 159 1200"></path>
+<path d="M82.72 337.28 A180 180 0 1 1 337.28 337.28" stroke-width="18" stroke-linecap="round" style="stroke: {{accent}}; stroke-dasharray: {{rpmDash}}"></path>
+<path d="M95.45 324.55 A162 162 0 1 1 324.55 324.55" stroke="#5E6875" stroke-width="8" stroke-dasharray="2 45.71" stroke-dashoffset="1"></path>
+</svg>
+<sc-for list="{{rpmTicks}}" as="tk" hint-placeholder-count="9">
+<div style="position: absolute; left: {{tk.x}}px; top: {{tk.y}}px; transform: translate(-50%, -50%); font-size: 22px; color: #9AA5B1">{{tk.label}}</div>
+</sc-for>
+<div style="position: absolute; left: 0; top: 128px; width: 420px; display: flex; flex-direction: column; align-items: center">
+<div style="font-size: 128px; line-height: 124px; font-weight: 600; letter-spacing: -3px">{{speedText}}</div>
+<div style="font-size: 22px; color: #9AA5B1; letter-spacing: 2px">km/h</div>
+</div>
+<div style="position: absolute; left: 0; top: 340px; width: 420px; text-align: center; font-size: 24px; color: #9AA5B1"><span style="color: #F2F4F7; font-weight: 500">{{rpmText}}</span> x1000 rpm</div>
+</div>
+
+<div onPointerDown="{{w.dados.down}}" style="position: absolute; left: {{w.dados.x}}px; top: {{w.dados.y}}px; width: 280px; height: 200px; box-sizing: border-box; transform: scale({{w.dados.s}}); transform-origin: top left; opacity: {{w.dados.op}}; outline: {{w.dados.outline}}; outline-offset: 6px; border-radius: 12px; touch-action: none; cursor: {{cursor}}; display: flex; flex-direction: column; justify-content: center; gap: 14px">
+<div style="font-size: 64px; line-height: 64px; font-weight: 500">{{clock}}</div>
+<div style="display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; font-size: 20px; color: #9AA5B1"><span>Odômetro</span><span style="font-size: 26px; color: #F2F4F7; font-weight: 500">84.512 km</span></div>
+<div style="display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; font-size: 20px; color: #9AA5B1"><span>Tensão</span><span style="font-size: 26px; color: #F2F4F7; font-weight: 500">13,8 V</span></div>
+</div>
+
+<div onPointerDown="{{w.aviso.down}}" style="position: absolute; left: {{w.aviso.x}}px; top: {{w.aviso.y}}px; width: 420px; height: 48px; box-sizing: border-box; transform: scale({{w.aviso.s}}); transform-origin: top left; opacity: {{w.aviso.op}}; outline: {{w.aviso.outline}}; outline-offset: 6px; touch-action: none; cursor: {{cursor}}; border-radius: 12px; background: #14181D; border: 1px solid {{msgColor}}; color: {{msgColor}}; font-size: 22px; font-weight: 500; display: flex; align-items: center; justify-content: center">{{msg}}</div>
+
+<sc-if value="{{notEditing}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{startEdit}}" style="position: absolute; right: 28px; top: 28px; height: 52px; padding: 0 18px; border-radius: 12px; background: #14181D; border: 1px solid #3A434E; color: #F2F4F7; font-size: 20px; cursor: pointer; display: flex; flex-direction: row; align-items: center; gap: 10px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20 H8 L19 9 L15 5 L4 16 Z"></path><path d="M13 7 L17 11"></path></svg>
+Editar layout
+</button>
+</sc-if>
+
+<sc-if value="{{editing}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; left: 0; bottom: 0; width: 1280px; height: 84px; box-sizing: border-box; padding: 0 28px; background: #14181D; border-top: 1px solid #3A434E; display: flex; flex-direction: row; align-items: center; gap: 12px">
+<div style="flex-grow: 1; display: flex; flex-direction: column; gap: 2px">
+<div style="font-size: 22px; font-weight: 500">{{selName}}</div>
+<div style="font-size: 16px; color: #9AA5B1">Arraste um bloco para mover · tamanho {{selScale}}</div>
+</div>
+<button type="button" onClick="{{smaller}}" style="height: 52px; padding: 0 18px; border-radius: 12px; background: #0B0D10; border: 1px solid #3A434E; color: #F2F4F7; font-size: 20px; cursor: pointer">Menor</button>
+<button type="button" onClick="{{bigger}}" style="height: 52px; padding: 0 18px; border-radius: 12px; background: #0B0D10; border: 1px solid #3A434E; color: #F2F4F7; font-size: 20px; cursor: pointer">Maior</button>
+<button type="button" onClick="{{toggleVisible}}" style="height: 52px; padding: 0 18px; border-radius: 12px; background: #0B0D10; border: 1px solid #3A434E; color: #F2F4F7; font-size: 20px; cursor: pointer">{{visibleLabel}}</button>
+<button type="button" onClick="{{reset}}" style="height: 52px; padding: 0 18px; border-radius: 12px; background: #0B0D10; border: 1px solid #3A434E; color: #F2F4F7; font-size: 20px; cursor: pointer">Restaurar padrão</button>
+<button type="button" onClick="{{done}}" style="height: 52px; padding: 0 22px; border-radius: 12px; background: #F2F4F7; border: 1px solid #F2F4F7; color: #0B0D10; font-size: 20px; font-weight: 600; cursor: pointer">Concluir</button>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F4F4F5","options":["#F4F4F5","#38BDF8","#FFB020"]},"simular":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  state = {
+    now: Date.now(),
+    editing: false,
+    sel: 'tach',
+    layout: this.defaults(),
+    esq: false, dir: false, alerta: false, baixo: true, alto: false, freio: false
+  };
+
+  defaults() {
+    return {
+      luzes: { x: 399, y: 30, s: 1, v: true },
+      info: { x: 70, y: 240, s: 1, v: true },
+      tach: { x: 430, y: 118, s: 1, v: true },
+      dados: { x: 930, y: 240, s: 1, v: true },
+      aviso: { x: 430, y: 556, s: 1, v: true }
+    };
+  }
+
+  componentDidMount() {
+    this._timer = setInterval(() => this.setState({ now: Date.now() }), 80);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this._timer);
+  }
+
+  patch(key, change) {
+    const layout = Object.assign({}, this.state.layout);
+    layout[key] = Object.assign({}, layout[key], change);
+    this.setState({ layout });
+  }
+
+  renderVals() {
+    const s = this.state || {};
+    const now = s.now || 0;
+    const editing = !!s.editing;
+    const layout = s.layout || this.defaults();
+    const sel = s.sel || 'tach';
+    const blink = Math.floor(now / 400) % 2 === 0;
+    const accent = this.props.accent ?? '#F4F4F5';
+    const sim = this.props.simular ?? true;
+
+    let speed = 0;
+    let rpm = 850;
+    if (sim) {
+      const t = now / 1000;
+      speed = Math.max(0, 78 + 52 * Math.sin(t * 0.31) + 18 * Math.sin(t * 0.83));
+      const gear = Math.min(3, Math.floor(speed / 38));
+      rpm = 1300 + ((speed - gear * 38) / 38) * 2600;
+    }
+
+    const names = { luzes: 'Luzes de sinalização', info: 'Combustível e temperatura', tach: 'Conta-giros e velocidade', dados: 'Relógio e odômetro', aviso: 'Faixa de avisos' };
+
+    const w = {};
+    Object.keys(layout).forEach((key) => {
+      const it = layout[key];
+      w[key] = {
+        x: it.x,
+        y: it.y,
+        s: it.s,
+        op: it.v ? 1 : (editing ? 0.3 : 0),
+        outline: editing ? (sel === key ? '2px solid #38BDF8' : '2px dashed #5E6875') : 'none',
+        down: (e) => {
+          if (!this.state.editing) return;
+          const root = e.currentTarget.parentElement;
+          const k = 1280 / (root.getBoundingClientRect().width || 1280);
+          const cur = this.state.layout[key];
+          this._drag = { key, sx: e.clientX, sy: e.clientY, ox: cur.x, oy: cur.y, k };
+          try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+          this.setState({ sel: key });
+        }
+      };
+    });
+
+    const rpmTicks = [];
+    for (let v = 0; v <= 8; v++) {
+      const a = (135 + 270 * v / 8) * Math.PI / 180;
+      rpmTicks.push({ label: String(v), x: (210 + 132 * Math.cos(a)).toFixed(1), y: (210 + 132 * Math.sin(a)).toFixed(1) });
+    }
+
+    const OFF = '#5E6875';
+    const LINE = '#222831';
+    const lamp = 'M13 5 C19 5 21 9 21 12 C21 15 19 19 13 19 Z ';
+    const light = (key, name, color, d, lit, filled, extra) => {
+      const isOn = lit === undefined ? !!s[key] : lit;
+      return {
+        name, d,
+        color: isOn ? color : OFF,
+        border: isOn ? color : LINE,
+        fill: filled ? 'currentColor' : 'none',
+        pressed: !!s[key],
+        toggle: () => {
+          if (this.state.editing) return;
+          this.setState(Object.assign({ [key]: !this.state[key] }, extra || {}));
+        }
+      };
+    };
+    const lights = [
+      light('esq', 'Seta esquerda', '#3DDC84', 'M3 12 L11 4 V9 H21 V15 H11 V20 Z', !!(s.esq || s.alerta) && blink, true, { dir: false }),
+      light('baixo', 'Farol baixo', '#3DDC84', lamp + 'M10 7 L3 9 M10 12 L3 14 M10 17 L3 19'),
+      light('alto', 'Farol alto', '#6CB4FF', lamp + 'M10 7 H3 M10 12 H3 M10 17 H3'),
+      light('alerta', 'Pisca-alerta', '#FF6B6D', 'M12 3 L22 20 H2 Z M12 10 L16 17 H8 Z', !!s.alerta && blink),
+      light('freio', 'Freio de mão', '#FF6B6D', 'M6 12 A6 6 0 1 0 18 12 A6 6 0 1 0 6 12 M4.5 6 A9.5 9.5 0 0 0 4.5 18 M19.5 6 A9.5 9.5 0 0 1 19.5 18 M12 9 V12.5 M12 15 V15.2'),
+      light('dir', 'Seta direita', '#3DDC84', 'M21 12 L13 4 V9 H3 V15 H13 V20 Z', !!(s.dir || s.alerta) && blink, true, { esq: false })
+    ];
+
+    let msg = 'Sistemas OK';
+    let msgColor = '#9AA5B1';
+    if (s.freio) { msg = 'Freio de mão acionado'; msgColor = '#FF6B6D'; }
+    else if (s.alerta) { msg = 'Pisca-alerta ligado'; msgColor = '#FF6B6D'; }
+    else if (s.alto) { msg = 'Farol alto ligado'; msgColor = '#6CB4FF'; }
+
+    const cur = layout[sel] || { s: 1, v: true };
+    const d = new Date(now);
+    const pad = (n) => String(n).padStart(2, '0');
+
+    return {
+      accent, w, lights, rpmTicks, msg, msgColor,
+      editing,
+      notEditing: !editing,
+      cursor: editing ? 'move' : 'default',
+      speedText: String(Math.round(speed)),
+      rpmText: (rpm / 1000).toFixed(1).replace('.', ','),
+      rpmDash: (848.2 * Math.max(0, Math.min(1, rpm / 8000))).toFixed(1) + ' 1200',
+      clock: pad(d.getHours()) + ':' + pad(d.getMinutes()),
+      selName: names[sel],
+      selScale: Math.round(cur.s * 100) + '%',
+      visibleLabel: cur.v ? 'Ocultar' : 'Mostrar',
+      startEdit: () => this.setState({ editing: true }),
+      done: () => { this._drag = null; this.setState({ editing: false }); },
+      bigger: () => this.patch(sel, { s: Math.min(1.6, Math.round((cur.s + 0.1) * 10) / 10) }),
+      smaller: () => this.patch(sel, { s: Math.max(0.5, Math.round((cur.s - 0.1) * 10) / 10) }),
+      toggleVisible: () => this.patch(sel, { v: !cur.v }),
+      reset: () => this.setState({ layout: this.defaults() }),
+      move: (e) => {
+        const g = this._drag;
+        if (!g || !this.state.editing) return;
+        const x = Math.round(Math.max(-100, Math.min(1200, g.ox + (e.clientX - g.sx) * g.k)));
+        const y = Math.round(Math.max(-40, Math.min(660, g.oy + (e.clientY - g.sy) * g.k)));
+        this.patch(g.key, { x, y });
+      },
+      up: () => { this._drag = null; }
+    };
+  }
+}
+</script>
+</body>
+</html>

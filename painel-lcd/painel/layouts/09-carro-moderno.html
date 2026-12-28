@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Painel de carro moderno</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="painel-runtime.js" defer></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:ital,wght@1,500;1,600&amp;family=Barlow+Semi+Condensed:wght@400;500;600&amp;display=swap">
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="position: relative; width: 1280px; height: 720px; overflow: hidden; background: radial-gradient(ellipse at 50% 55%, #0B2348 0%, #05080F 60%); color: #FFFFFF; font-family: 'Barlow Semi Condensed', 'Roboto Condensed', 'sans-serif-condensed', 'Arial Narrow', system-ui, sans-serif; font-variant-numeric: tabular-nums">
+
+<svg role="img" aria-label="Carro na pista com rotação e combustível" width="1280" height="720" viewBox="0 0 1280 720" fill="none" style="position: absolute; left: 0; top: 0">
+<path d="M585 290 L695 290 L1000 610 L280 610 Z" fill="#0E3A75" opacity="0.4"></path>
+<path d="M585 290 L280 610 M695 290 L1000 610" stroke="#2E9BFF" stroke-width="3" style="filter: drop-shadow(0 0 8px #2E9BFF)"></path>
+<path d="M622 290 L500 610 M658 290 L780 610" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="26 26" opacity="0.35"></path>
+
+<g transform="translate(640 470) scale(2.4)">
+<path d="M-50 40 H-34 V50 H-50 Z M34 40 H50 V50 H34 Z" fill="#020409"></path>
+<path d="M-52 30 C-52 5 -40 -8 -30 -22 C-24 -32 24 -32 30 -22 C40 -8 52 5 52 30 L50 44 H-50 Z" fill="#3A4556"></path>
+<path d="M-28 -20 C-22 -27 22 -27 28 -20 L35 -3 H-35 Z" fill="#0A1220"></path>
+<path d="M-51 6 H-27 V14 H-50 Z M27 6 H51 L50 14 H27 Z" fill="#FF2D2D"></path>
+<path d="M-12 20 H12 V30 H-12 Z" fill="#F2F5F9"></path>
+<path d="M-50 36 H50" stroke="#8A97A8" stroke-width="1.5"></path>
+</g>
+
+<circle cx="200" cy="400" r="140" stroke="#16324F" stroke-width="12"></circle>
+<circle cx="200" cy="400" r="104" fill="#0A1220" stroke="#16324F" stroke-width="2"></circle>
+<path data-bind-d="{{rpmProg}}" stroke="#2E9BFF" stroke-width="12" stroke-linecap="round" style="filter: drop-shadow(0 0 10px #2E9BFF)"></path>
+
+<circle cx="1080" cy="400" r="140" stroke="#16324F" stroke-width="12"></circle>
+<circle cx="1080" cy="400" r="104" fill="#0A1220" stroke="#16324F" stroke-width="2"></circle>
+<path data-bind-d="{{fuelLow}}" stroke="#FFC42E" stroke-width="12" stroke-linecap="round"></path>
+<path data-bind-d="{{fuelProg}}" stroke="#2E9BFF" stroke-width="12" stroke-linecap="round" style="filter: drop-shadow(0 0 10px #2E9BFF)"></path>
+</svg>
+
+<div style="position: absolute; left: 290px; top: 48px; font-size: 46px; line-height: 46px">{{clock}}</div>
+<div style="position: absolute; right: 290px; top: 48px; font-size: 46px; line-height: 46px">24°C</div>
+<div style="position: absolute; left: 440px; top: 26px; width: 400px; display: flex; flex-direction: column; align-items: center">
+<div style="font-family: 'Exo 2', sans-serif; font-style: italic; font-weight: 600; font-size: 150px; line-height: 136px">{{speedText}}</div>
+<div style="font-family: 'Exo 2', sans-serif; font-style: italic; font-weight: 500; font-size: 34px; color: #5CB8FF">km/h</div>
+</div>
+
+<div style="position: absolute; left: 100px; top: 350px; width: 200px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+<div style="font-family: 'Exo 2', sans-serif; font-style: italic; font-weight: 600; font-size: 68px; line-height: 68px">{{rpmText}}</div>
+<div style="font-size: 26px">RPM x1000</div>
+</div>
+
+<div style="position: absolute; left: 980px; top: 340px; width: 200px; display: flex; flex-direction: column; align-items: center; gap: 6px">
+<svg role="img" aria-label="Combustível" width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20 V5 A1 1 0 0 1 6 4 H13 A1 1 0 0 1 14 5 V20 M4 20 H15 M7 7 H12 V11 H7 Z M14 12 H16 A1.5 1.5 0 0 1 17.5 13.5 V16.5 A1.5 1.5 0 0 0 20.5 16.5 V9 L18 6.5"></path></svg>
+<div style="font-size: 44px; line-height: 44px">1/2</div>
+</div>
+
+<div style="position: absolute; left: 0; top: 636px; width: 1280px; display: flex; flex-direction: row; justify-content: center; gap: 80px; font-size: 40px">
+<div style="display: flex; flex-direction: row; align-items: center; gap: 14px">
+<svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4 V13.5 M12 6 H15.5 M12 9.5 H15.5 M10 15.5 A2 2 0 1 0 14 15.5 A2 2 0 1 0 10 15.5 M3 20 C5 18.5 7 21.5 9 20 M15 20 C17 18.5 19 21.5 21 20"></path></svg>
+<span>90°C</span>
+</div>
+<div style="display: flex; flex-direction: row; align-items: center; gap: 14px">
+<svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5 H7 L9 12 H15 L20.5 9 L17 17 H8 V13 L2.5 12 Z M21.5 13 V15.5"></path></svg>
+<span>2.8 <span style="font-size: 30px">bar</span></span>
+</div>
+<div style="display: flex; flex-direction: row; align-items: center; gap: 14px">
+<svg aria-hidden="true" width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8 H21 V19 H3 Z M6 8 V5.5 H9 V8 M15 8 V5.5 H18 V8 M6 13.5 H9 M15 13.5 H18 M16.5 12 V15"></path></svg>
+<span>12.6 V</span>
+</div>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"simular":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+class Component extends DCLogic {
+  state = { now: Date.now() };
+  componentDidMount() { this._t = setInterval(() => this.setState({ now: Date.now() }), 80); }
+  componentWillUnmount() { clearInterval(this._t); }
+  pt(cx, cy, r, deg) { const a = deg * Math.PI / 180; return (cx + r * Math.cos(a)).toFixed(1) + ' ' + (cy + r * Math.sin(a)).toFixed(1); }
+  arc(cx, cy, r, a0, a1) { if (a1 - a0 < 0.5) a1 = a0 + 0.5; return 'M' + this.pt(cx, cy, r, a0) + ' A' + r + ' ' + r + ' 0 ' + ((a1 - a0) > 180 ? 1 : 0) + ' 1 ' + this.pt(cx, cy, r, a1); }
+  live() {
+    const now = (this.state || {}).now || 0;
+    const on = this.props.simular ?? true;
+    let speed = 0, rpm = 0;
+    if (on) {
+      const t = now / 1000;
+      speed = Math.max(0, 78 + 52 * Math.sin(t * 0.31) + 18 * Math.sin(t * 0.83));
+      const g = Math.min(3, Math.floor(speed / 38));
+      rpm = 1300 + ((speed - g * 38) / 38) * 2600;
+    }
+    const d = new Date(now);
+    const pad = (n) => String(n).padStart(2, '0');
+    return { speed, rpm, gear: on ? 'D' : 'P', clock: pad(d.getHours()) + ':' + pad(d.getMinutes()), speedText: String(Math.round(speed)), rpmText: (rpm / 1000).toFixed(1) };
+  }
+  renderVals() {
+    const L = this.live();
+    const tf = Math.min(1, L.rpm / 8000);
+    return Object.assign(L, {
+      rpmProg: this.arc(200, 400, 140, 135, 135 + 270 * tf),
+      fuelLow: this.arc(1080, 400, 140, 135, 175),
+      fuelProg: this.arc(1080, 400, 140, 175, 270)
+    });
+  }
+}
+</script>
+</body>
+</html>
