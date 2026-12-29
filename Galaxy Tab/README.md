@@ -21,14 +21,26 @@ Arraste para o lado para trocar.
 2. **Detalhes**: discos, temperaturas e ventoinhas (as duas últimas vêm do HWiNFO, com
    *Shared Memory Support* ligado).
 3. **Controles**: música, microfone, mudo e volume do PC. Precisa parear uma vez.
-4. **Relógio**.
-5. **Ajustes**:
+4. **Relógio**, com o tempo lá fora.
+5. **Clima**: agora, próximas horas e cinco dias. Escolha a cidade no PC.
+6. **Ajustes**:
    - *Manter a tela ligada*: nunca apaga sozinha. Desligado, apaga cerca de um minuto depois que
      o PC some (mais o tempo de tela do Android) e acende quando ele volta.
    - *Escurecer à noite*: brilho mínimo das 23h às 7h; um toque clareia por 30 segundos.
    - *Alerta de temperatura*: a borda pisca. Os limites ficam no Monitor (85° CPU, 80° GPU).
 
+   - *Trocar de tela sozinho*: escolha as telas e o tempo em cada uma (10 segundos a 10 minutos).
+     Depois de um toque, espera pelo menos 30 segundos. Pausa durante um alerta e pula telas sem
+     nada para mostrar (PC desligado, botões não pareados ou clima sem cidade).
+
 Sem o PC, **Ver demonstração** mostra valores inventados. Toque longo mostra os quadros por segundo.
+
+## Clima
+
+No PC, botão direito no ícone do Monitor > **Cidade do clima…**. O Monitor consulta o
+[Open-Meteo](https://open-meteo.com) a cada 15 minutos e manda para o tablet, porque o Android 4.4
+não acessa bem os sites seguros atuais. Só a posição da cidade escolhida é enviada ao serviço.
+Com o PC desligado, o tablet mostra a última previsão e avisa quando ela estiver velha.
 
 ## Parear os botões
 

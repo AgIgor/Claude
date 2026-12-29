@@ -36,6 +36,8 @@ namespace MonitorDesempenho
         public volatile byte[] Chave;            // null = nenhum tablet pareado
         public volatile int AlertaCpu, AlertaGpu;
         public event Action<string> CodigoPar;   // código para a pessoa comparar com o do tablet
+        public readonly Clima Clima = new Clima();
+        int climaEnviado;
         string discos = ""; DateTime discosEm;
         readonly List<KeyValuePair<string, string>> temps = new List<KeyValuePair<string, string>>(), fans = new List<KeyValuePair<string, string>>();
         int versao = -1;
@@ -116,7 +118,7 @@ namespace MonitorDesempenho
 
                 desafio = Pareamento.Hex(Pareamento.Aleatorio(16)); ultimoCmd = 0;
                 string x; while (fila.TryDequeue(out x)) { }
-                mandarHist = true; mensagem = null;
+                mandarHist = true; mensagem = null; climaEnviado = -1;
                 ultimo = ip; estado = "conectado em " + ip; conectado = true;
                 Avisar();
                 st.ReadTimeout = 6000;   // o tablet responde "ok" a cada leitura
@@ -323,6 +325,9 @@ namespace MonitorDesempenho
             sb.Append(",\"vol\":" + vol + ",\"mudo\":" + (mudo ? 1 : 0) + ",\"mic\":" + mic);
             var ch = Chave;
             if (ch != null) sb.Append(",\"kid\":\"" + Pareamento.Id(ch) + "\",\"desafio\":\"" + desafio + "\"");
+
+            int cv = Clima.Versao; string cj = Clima.Json;   // só vai quando muda ou quando o tablet conecta
+            if (cv != climaEnviado && cj != null) { climaEnviado = cv; sb.Append(",\"clima\":" + cj); }
 
             sb.Append(",\"th\":[");
             Sensor t;

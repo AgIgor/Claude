@@ -57,13 +57,18 @@ final class PainelView extends View {
     Runnable aoMudar;
     boolean manterLigada, noite, alertas;
 
-    private static final int PAGINAS = 5;
+    private static final int PAGINAS = 6;
     private static final RectF VOLUME = new RectF(268, 312, 1008, 552);
     private static final RectF[] BOTOES = {new RectF(16, 56, 252, 296), new RectF(268, 56, 504, 296), new RectF(520, 56, 756, 296), new RectF(772, 56, 1008, 296), new RectF(16, 312, 252, 552)};
     private static final String[] ACOES = {"ant", "play", "prox", "mic", "mudo"};
     private int pagina, piscou = -1, lVol = 40, lMic, quente;
     private float pos, tx, ty;
     private long tt, localAte, volEm, piscouEm;
+    private Clima clima;
+    private boolean rodizio;
+    private int tempo, telas, troca = -1;   // troca: tela que o rodízio vai mostrar
+    private long paginaEm, toqueEm, trocaEm;
+    private static final long FUSAO = 260;
     private boolean arrasta, tocando, noVolume, lMudo;
     private final Path play = new Path(), prox = new Path(), som = new Path();
 
@@ -98,6 +103,10 @@ final class PainelView extends View {
         manterLigada = pr.getBoolean("manterLigada", true);
         noite = pr.getBoolean("noite", true);
         alertas = pr.getBoolean("alertas", true);
+        rodizio = pr.getBoolean("rodizio", false);
+        tempo = pr.getInt("tempo", 30);
+        telas = pr.getInt("telas", 1 | 2 | 8 | 16);
+        try { clima = Clima.ler(pr.getString("clima", ""), pr.getLong("climaEm", 0)); } catch (org.json.JSONException e) { }
         // ícones centrados em 0,0
         play.moveTo(-30, -26); play.lineTo(-4, 0); play.lineTo(-30, 26); play.close();
         play.addRect(8, -26, 16, 26, Path.Direction.CW); play.addRect(24, -26, 32, 26, Path.Direction.CW);
@@ -112,6 +121,7 @@ final class PainelView extends View {
     @Override public boolean onTouchEvent(MotionEvent e) {
         float x = (e.getX() - ox) / escala, y = (e.getY() - oy) / escala;
         long t = SystemClock.uptimeMillis();
+        toqueEm = t; troca = -1;
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 tx = x; ty = y; tt = t; arrasta = false; tocando = true;
@@ -129,6 +139,7 @@ final class PainelView extends View {
                 else if (arrasta) {
                     float dx = x - tx;
                     if (Math.abs(dx) > (t - tt < 300 ? 60 : 260)) pagina = Math.max(0, Math.min(PAGINAS - 1, pagina + (dx < 0 ? 1 : -1)));
+                    paginaEm = t;
                 } else if (t - tt > 600) mostraTaxa = !mostraTaxa;
                 else toque(x, y);
                 noVolume = arrasta = false;
@@ -153,13 +164,7 @@ final class PainelView extends View {
                 comanda(ACOES[i]);
                 piscou = i; piscouEm = SystemClock.uptimeMillis();
             }
-        } else if (pagina == 4) {
-            int i = (int) ((y - 84) / 108);
-            if (y < 84 || i > 2) return;
-            if (i == 0) manterLigada = !manterLigada; else if (i == 1) noite = !noite; else alertas = !alertas;
-            prefs.edit().putBoolean("manterLigada", manterLigada).putBoolean("noite", noite).putBoolean("alertas", alertas).apply();
-            if (aoMudar != null) aoMudar.run();
-        }
+        } else if (pagina == 5) toqueAjustes(x, y);
     }
 
     private boolean podeControlar() { return temDados() && (demo || controle.pareado()); }
@@ -198,6 +203,7 @@ final class PainelView extends View {
         boolean novo = !temDados();
         d = n;
         ultimo = SystemClock.uptimeMillis();
+        if (n.clima != null) { clima = n.clima; if (!simulado) prefs.edit().putString("clima", n.climaJson).putLong("climaEm", n.clima.quando).apply(); }
         if (n.hist != null) {
             for (int i = 0; i < hist.length; i++) {
                 Arrays.fill(hist[i], Float.NaN);
@@ -311,8 +317,9 @@ final class PainelView extends View {
     private final Runnable quadro = new Runnable() {
         @Override public void run() {
             if (!anima) return;
+            rodizio(SystemClock.uptimeMillis());
             invalidate();
-            boolean move = pagina == 0 || tocando || pos != pagina || alertando() || mostraTaxa || SystemClock.uptimeMillis() - piscouEm < 400;
+            boolean move = pagina == 0 || tocando || pos != pagina || troca >= 0 || SystemClock.uptimeMillis() - trocaEm < 2 * FUSAO + 50 || alertando() || mostraTaxa || SystemClock.uptimeMillis() - piscouEm < 400;
             h.postDelayed(this, move ? 33 : 250);
         }
     };
@@ -421,6 +428,7 @@ final class PainelView extends View {
         vJogo += ((vivo && jogando() ? 1 : 0) - vJogo) * e;
         for (int i = 0; i < vTh.length; i++) vTh[i] += ((vivo ? ou0(x.th[i]) : 0) - vTh[i]) * e;
 
+        if (troca >= 0 && t - trocaEm >= FUSAO) { pagina = troca; pos = troca; troca = -1; paginaEm = t; }
         if (!arrasta) { pos += (pagina - pos) * (1 - (float) Math.exp(-s / 90)); if (Math.abs(pagina - pos) < .002f) pos = pagina; }
         k.drawColor(FUNDO);
         for (int i = 0; i < PAGINAS; i++) {
@@ -429,13 +437,15 @@ final class PainelView extends View {
             if (i == 0) k.drawBitmap(fundo, de * escala, 0, null);
             k.save();
             k.translate(ox + de * escala, oy); k.scale(escala, escala);
-            if (i == 0) principal(k, x, t); else if (i == 1) detalhes(k, x); else if (i == 2) controles(k, t); else if (i == 3) relogio(k, x); else ajustes(k);
+            if (i == 0) principal(k, x, t); else if (i == 1) detalhes(k, x); else if (i == 2) controles(k, t); else if (i == 3) relogio(k, x); else if (i == 4) clima(k); else ajustes(k);
             k.restore();
         }
+        float fusao = 1 - Math.abs(t - trocaEm - FUSAO) / (float) FUSAO;   // apaga, troca e acende
+        if (trocaEm > 0 && fusao > 0) k.drawColor(alfa(FUNDO, fusao));
         k.save();
         k.translate(ox, oy); k.scale(escala, escala);
         for (int i = 0; i < PAGINAS; i++) {
-            float f = Math.max(0, 1 - Math.abs(i - pos)), w = 4 + 8 * f, cx = L / 2f + (i - 2) * 26;
+            float f = Math.max(0, 1 - Math.abs(i - pos)), w = 4 + 8 * f, cx = L / 2f + (i - (PAGINAS - 1) / 2f) * 26;
             p.setColor(mistura(0xFF3A4553, TEXTO, f)); ret.set(cx - w, 589, cx + w, 595); k.drawRoundRect(ret, 3, 3, p);
         }
         if (alertando()) alerta(k, x, t);
@@ -555,31 +565,141 @@ final class PainelView extends View {
         Date a = new Date();
         texto(k, x != null ? x.hora : hora.format(a), L / 2f, 330, 340, TEXTO, fina, Paint.Align.CENTER);
         texto(k, x != null ? x.data : dia.format(a), L / 2f, 410, 36, FRACO, cond, Paint.Align.CENTER);
+        if (clima != null && Math.abs(System.currentTimeMillis() - clima.quando) < 5400000L) {
+            String c = num(clima.t, 0) + "°  " + Clima.nome(clima.cod);
+            texto(k, c, L / 2f + 24, 460, 32, TEXTO, cond, Paint.Align.CENTER);
+            Clima.icone(k, clima.cod, clima.dia, L / 2f - p.measureText(c) / 2 - 10, 450, .42f, FUNDO);
+        }
         if (x == null) return;
-        texto(k, "CPU " + num(x.cpuT, 0) + "°", L / 2f - 24, 500, 34, CPU, cond, Paint.Align.RIGHT);
-        texto(k, "GPU " + num(x.gpuT, 0) + "°", L / 2f + 24, 500, 34, GPU, cond, Paint.Align.LEFT);
+        texto(k, "CPU " + num(x.cpuT, 0) + "°", L / 2f - 24, 528, 34, CPU, cond, Paint.Align.RIGHT);
+        texto(k, "GPU " + num(x.gpuT, 0) + "°", L / 2f + 24, 528, 34, GPU, cond, Paint.Align.LEFT);
     }
 
-    // ------------------------------------------------------------------ tela 5: ajustes
+    // ------------------------------------------------------------------ tela 5: clima
+    private void clima(Canvas k) {
+        Clima c = clima;
+        if (c == null) {
+            texto(k, "Sem previsão ainda", L / 2f, 250, 38, TEXTO, cond, Paint.Align.CENTER);
+            texto(k, "No PC, clique com o botão direito no ícone do Monitor de desempenho", L / 2f, 308, 24, FRACO, cond, Paint.Align.CENTER);
+            texto(k, "e escolha “Cidade do clima…”.", L / 2f, 342, 24, FRACO, cond, Paint.Align.CENTER);
+            return;
+        }
+        cartao(k, 16, 16, 420, 576, null);
+        textoAte(k, c.cidade, 218, 58, 28, TEXTO, 370);
+        Clima.icone(k, c.cod, c.dia, 112, 172, 1.55f, CARTAO);
+        texto(k, num(c.t, 0) + "°", 296, 210, 118, TEXTO, fina, Paint.Align.CENTER);
+        textoAte(k, Clima.nome(c.cod), 218, 290, 30, TEXTO, 370);
+        String[] n = {"Sensação", "Umidade", "Vento", "Sol"};
+        String[] v = {num(c.sens, 0) + "°", num(c.umid, 0) + "%", num(c.vento, 0) + " km/h", c.nasce + " às " + c.poe};
+        for (int i = 0; i < 4; i++) {
+            float y = 350 + i * 44;
+            texto(k, n[i], 40, y, 23, FRACO, cond, Paint.Align.LEFT);
+            texto(k, v[i], 396, y, 27, TEXTO, cond, Paint.Align.RIGHT);
+        }
+        long min = (System.currentTimeMillis() - c.quando) / 60000;
+        boolean velho = min > 90 || min < -90;
+        texto(k, (velho ? "Desatualizado, de " : "Atualizado às ") + c.em + " · Open-Meteo", 218, 552, 18, velho ? 0xFFFFB74D : FRACO, cond, Paint.Align.CENTER);
+
+        cartao(k, 436, 16, 1008, 288, "Próximas horas");
+        for (int i = 0; i < c.horas.length; i++) {
+            Clima.Hora o = c.horas[i];
+            float x = 474 + i * 71;
+            texto(k, o.h, x, 92, 21, FRACO, cond, Paint.Align.CENTER);
+            Clima.icone(k, o.cod, o.dia, x, 138, .52f, CARTAO);
+            texto(k, num(o.t, 0) + "°", x + 3, 212, 30, TEXTO, cond, Paint.Align.CENTER);
+            chuva(k, o.chuva, x, 256);
+        }
+        cartao(k, 436, 304, 1008, 576, null);
+        for (int i = 0; i < c.dias.length; i++) {
+            Clima.Dia o = c.dias[i];
+            float x = 494 + i * 114;
+            texto(k, o.nome, x, 344, 24, i == 0 ? TEXTO : FRACO, cond, Paint.Align.CENTER);
+            Clima.icone(k, o.cod, true, x, 400, .72f, CARTAO);
+            texto(k, num(o.max, 0) + "°", x + 4, 484, 34, TEXTO, cond, Paint.Align.CENTER);
+            texto(k, num(o.min, 0) + "°", x + 4, 518, 25, FRACO, cond, Paint.Align.CENTER);
+            chuva(k, o.chuva, x, 554);
+        }
+    }
+
+    private void chuva(Canvas k, float v, float x, float y) {
+        texto(k, num(v, 0) + "%", x, y, 20, v >= 30 ? CPU : 0xFF667382, cond, Paint.Align.CENTER);
+    }
+
+    // ------------------------------------------------------------------ tela 6: ajustes
+    private static final String[] TELAS = {"Painel", "Detalhes", "Controles", "Relógio", "Clima"};
+    private static final int[] TEMPOS = {10, 15, 30, 60, 120, 300, 600};
+    private static final RectF MENOS = new RectF(660, 392, 740, 452), MAIS = new RectF(910, 392, 990, 452);
+    private static RectF chip(int i) { float x = 34 + i * 194; return new RectF(x, 464, x + 180, 524); }
+
     private void ajustes(Canvas k) {
-        texto(k, "Ajustes", 18, 54, 30, TEXTO, cond, Paint.Align.LEFT);
         opcao(k, 0, "Manter a tela ligada", manterLigada ? "A tela nunca apaga sozinha, mesmo com o PC desligado." : "Apaga quando o PC desliga e acende quando ele volta.", manterLigada);
         opcao(k, 1, "Escurecer à noite", "Das 23h às 7h. Um toque clareia por 30 segundos.", noite);
         opcao(k, 2, "Alerta de temperatura", "A borda pisca em vermelho. Os limites ficam no Monitor, no PC.", alertas);
+        cartao(k, 16, 298, 1008, 538, null);
+        linhaOpcao(k, 298, "Trocar de tela sozinho", "Toque nas telas que devem entrar no rodízio.", rodizio);
+        int cor = rodizio ? TEXTO : FRACO;
+        texto(k, "Tempo em cada tela", 34, 430, 23, cor, cond, Paint.Align.LEFT);
+        p.setColor(APAGADO); k.drawRoundRect(MENOS, 10, 10, p); k.drawRoundRect(MAIS, 10, 10, p);
+        texto(k, "–", MENOS.centerX(), 433, 34, cor, cond, Paint.Align.CENTER); texto(k, "+", MAIS.centerX(), 433, 34, cor, cond, Paint.Align.CENTER);
+        texto(k, tempo < 60 ? tempo + " segundos" : tempo == 60 ? "1 minuto" : tempo / 60 + " minutos", (MENOS.right + MAIS.left) / 2, 430, 25, cor, cond, Paint.Align.CENTER);
+        for (int i = 0; i < TELAS.length; i++) {
+            RectF b = chip(i);
+            boolean on = (telas >> i & 1) == 1;
+            p.setColor(on ? rodizio ? 0xFF2F8FC4 : 0xFF35506A : APAGADO); k.drawRoundRect(b, 10, 10, p);
+            texto(k, TELAS[i], b.centerX(), b.centerY() + 8, 23, on ? 0xFFFFFFFF : FRACO, cond, Paint.Align.CENTER);
+        }
         boolean con = temDados() && !demo;
-        texto(k, (ip == null ? "Sem rede" : "Este tablet: " + ip) + "   ·   " + (demo ? "demonstração" : con ? "PC conectado" : "sem o PC") + "   ·   "
-            + (controle.temChave() ? "botões pareados" : "botões não pareados") + "   ·   versão " + VERSAO, 34, 470, 21, FRACO, cond, Paint.Align.LEFT);
-        texto(k, "Toque longo em qualquer tela mostra os quadros por segundo.", 34, 506, 21, FRACO, cond, Paint.Align.LEFT);
+        texto(k, (ip == null ? "Sem rede" : "Este tablet: " + ip) + "  ·  " + (demo ? "demonstração" : con ? "PC conectado" : "sem o PC") + "  ·  "
+            + (controle.temChave() ? "botões pareados" : "botões não pareados") + "  ·  versão " + VERSAO, L / 2f, 569, 19, FRACO, cond, Paint.Align.CENTER);
     }
     static String VERSAO = "";
 
+    private void toqueAjustes(float x, float y) {
+        int i = (int) ((y - 16) / 94);
+        if (y >= 16 && y < 298) { if (i == 0) manterLigada = !manterLigada; else if (i == 1) noite = !noite; else alertas = !alertas; }
+        else if (y >= 298 && y < 384) rodizio = !rodizio;
+        else if (y >= 384 && y < 458) {
+            int q = 0;
+            while (q < TEMPOS.length - 1 && TEMPOS[q] < tempo) q++;
+            if (x >= 640 && x < 780) q--; else if (x >= 870) q++; else return;
+            tempo = TEMPOS[Math.max(0, Math.min(TEMPOS.length - 1, q))];
+        } else if (y >= 458 && y < 532) {
+            for (int c = 0; c < TELAS.length; c++) if (chip(c).contains(x, y)) telas ^= 1 << c;
+        } else return;
+        prefs.edit().putBoolean("manterLigada", manterLigada).putBoolean("noite", noite).putBoolean("alertas", alertas)
+            .putBoolean("rodizio", rodizio).putInt("tempo", tempo).putInt("telas", telas).apply();
+        if (aoMudar != null) aoMudar.run();
+    }
+
     private void opcao(Canvas k, int i, String nome, String sobre, boolean on) {
-        float y = 84 + i * 108;
-        cartao(k, 16, y, 1008, y + 96, null);
-        texto(k, nome, 34, y + 42, 27, TEXTO, cond, Paint.Align.LEFT);
-        texto(k, sobre, 34, y + 74, 20, FRACO, cond, Paint.Align.LEFT);
-        p.setColor(on ? 0xFF2F8FC4 : 0xFF3A4553); ret.set(904, y + 26, 986, y + 70); k.drawRoundRect(ret, 22, 22, p);
-        p.setColor(0xFFFFFFFF); k.drawCircle(on ? 964 : 926, y + 48, 17, p);
+        float y = 16 + i * 94;
+        cartao(k, 16, y, 1008, y + 84, null);
+        linhaOpcao(k, y, nome, sobre, on);
+    }
+
+    private void linhaOpcao(Canvas k, float y, String nome, String sobre, boolean on) {
+        texto(k, nome, 34, y + 37, 26, TEXTO, cond, Paint.Align.LEFT);
+        texto(k, sobre, 34, y + 67, 20, FRACO, cond, Paint.Align.LEFT);
+        p.setColor(on ? 0xFF2F8FC4 : 0xFF3A4553); ret.set(904, y + 20, 986, y + 64); k.drawRoundRect(ret, 22, 22, p);
+        p.setColor(0xFFFFFFFF); k.drawCircle(on ? 964 : 926, y + 42, 17, p);
+    }
+
+    // ------------------------------------------------------------------ rodízio
+    /** Tela sem nada para mostrar fica fora: sem o PC, sem pareamento ou sem previsão. */
+    private boolean util(int i) {
+        if ((telas >> i & 1) == 0) return false;
+        return i == 1 ? temDados() : i == 2 ? podeControlar() : i != 4 || clima != null;
+    }
+
+    private void rodizio(long t) {
+        if (!rodizio || tocando || troca >= 0 || alertando() || controle.codigo() != null) { if (troca < 0) paginaEm = Math.max(paginaEm, t - tempo * 1000L + 3000); return; }
+        // depois de um toque espera pelo menos 30 s, para não tirar a tela de quem está usando
+        if (t - paginaEm < tempo * 1000L || t - toqueEm < Math.max(30, tempo) * 1000L) return;
+        for (int q = 1; q <= TELAS.length; q++) {
+            int i = pagina >= TELAS.length ? q - 1 : (pagina + q) % TELAS.length;
+            if (i < TELAS.length && util(i)) { if (i != pagina) { troca = i; trocaEm = t; } else paginaEm = t; return; }
+        }
+        paginaEm = t;
     }
 
     private void mostrador(Canvas k, float cx, float uso, float temp, boolean tem, float grau, float clock, float watt, String nome, Bitmap halo, String rotulo, int cor) {

@@ -53,6 +53,8 @@ Para usar os botões do tablet (volume, microfone, música), escolha **Parear os
 tablet…** no menu do ícone e confira se o código é igual nos dois. Sem isso o tablet só mostra.
 Os limites do alerta de temperatura ficam em Configurações > Geral > Tablet.
 
+**Cidade do clima…**, no mesmo menu, liga a tela de clima do tablet (previsão do Open-Meteo).
+
 ## Compilar
 
 Rode `compilar.bat`. Ele usa o compilador do .NET Framework 4 que já vem no Windows e

@@ -197,7 +197,7 @@ namespace MonitorDesempenho
         [Category("Comportamento"), DisplayName("Mostrar dentro do jogo (RTSS)"), Description("Escreve os números no OSD do RivaTuner. Funciona até em tela cheia exclusiva. Gráficos aparecem como número.")]
         public bool OsdRtss { get; set; }
 
-        [Category("Comportamento"), DisplayName("Iniciar com o Windows")]
+        [Category("Comportamento"), DisplayName("Iniciar com o Windows"), Description("Abre o monitor sozinho quando você entra no Windows. Também fica no menu do ícone perto do relógio.")]
         public bool IniciarComWindows { get; set; }
 
         [Category("Tablet"), DisplayName("Enviar para o tablet"), Description("Manda as leituras para o app Painel PC pela rede local.")]
@@ -213,6 +213,9 @@ namespace MonitorDesempenho
         public int TabletAlertaGpu { get; set; }
 
         [Browsable(false)] public string TabletChave { get; set; }
+        [Browsable(false)] public string ClimaNome { get; set; }
+        [Browsable(false)] public double ClimaLat { get; set; }
+        [Browsable(false)] public double ClimaLon { get; set; }
 
         [Browsable(false)] public bool Inicializado { get; set; }
         [Browsable(false)] public List<ModuloCfg> Modulos { get; set; }

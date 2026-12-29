@@ -10,6 +10,9 @@ final class Dados {
     float cpu, cpuT, cpuC, cpuW, gpu, gpuT, gpuC, gpuW, ram, ramMax, vram, vramMax, down, up, fps, ft, leit, escr, cpuA, gpuA;
     int vol = -1, mic = -1;
     boolean mudo;
+    /** Só vem quando a previsão muda. */
+    String climaJson;
+    Clima clima;
     String kid = "", desafio = "";
     /** Nome e valor; em discos, nome, usado e total em GB. */
     Item[] temps = {}, fans = {}, discos = {};
@@ -46,6 +49,8 @@ final class Dados {
         d.leit = n(j, "leit"); d.escr = n(j, "escr"); d.cpuA = n(j, "cpuA"); d.gpuA = n(j, "gpuA");
         d.vol = Math.min(100, j.optInt("vol", -1)); d.mic = j.optInt("mic", -1); d.mudo = j.optInt("mudo") == 1;
         d.kid = t(j, "kid", ""); d.desafio = t(j, "desafio", "");
+        JSONObject c = j.optJSONObject("clima");
+        if (c != null) try { d.climaJson = c.toString(); d.clima = Clima.ler(d.climaJson, System.currentTimeMillis()); } catch (JSONException e) { d.climaJson = null; }
         d.temps = itens(j.optJSONArray("temps")); d.fans = itens(j.optJSONArray("fans")); d.discos = itens(j.optJSONArray("discos"));
         d.cpuNome = t(j, "cpuNome", "CPU"); d.gpuNome = t(j, "gpuNome", "GPU");
         d.app = t(j, "app", ""); d.hora = t(j, "hora", ""); d.data = t(j, "data", "");

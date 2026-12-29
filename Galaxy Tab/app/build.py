@@ -20,7 +20,7 @@ JAR = SDK / "platforms" / "android-19" / "android.jar"
 JAVA = Path(os.environ.get("JAVA_HOME") or r"C:\Program Files\Java\jdk-21")
 KEY = Path.home() / ".android" / "painelpc.jks"
 SENHA = "android"
-VERSAO = ("2", "2.0")
+VERSAO = ("3", "2.1")
 
 
 def tool(nome):

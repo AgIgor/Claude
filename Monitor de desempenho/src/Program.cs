@@ -85,7 +85,7 @@ namespace MonitorDesempenho
         readonly Overlay ov;
         readonly NotifyIcon bandeja;
         readonly ContextMenuStrip menu = new ContextMenuStrip();
-        readonly ToolStripMenuItem miVisivel, miMover, miOsd, miTablet, miParear, miDesparear;
+        readonly ToolStripMenuItem miVisivel, miMover, miOsd, miIniciar, miTablet, miParear, miDesparear;
         Configuracoes janela;
         int pendente;
         bool saindo, osdLimpo;
@@ -109,6 +109,10 @@ namespace MonitorDesempenho
             miDesparear = new ToolStripMenuItem("Remover pareamento do tablet", null, (s, e) => { tablet.Chave = null; cfg.TabletChave = ""; cfg.Salvar(); });
             menu.Items.Add(miParear);
             menu.Items.Add(miDesparear);
+            menu.Items.Add("Cidade do clima…", null, (s, e) => EscolherClima());
+            menu.Items.Add(new ToolStripSeparator());
+            miIniciar = new ToolStripMenuItem("Iniciar com o Windows", null, (s, e) => { cfg.IniciarComWindows = !cfg.IniciarComWindows; Aplicar(); cfg.Salvar(); });
+            menu.Items.Add(miIniciar);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Sair", null, (s, e) => Sair());
             menu.Opening += (s, e) => AtualizarMenu();
@@ -144,8 +148,20 @@ namespace MonitorDesempenho
 
         void ConfigurarTablet()
         {
+            tablet.Clima.Escolher(cfg.Tablet && !string.IsNullOrEmpty(cfg.ClimaNome) ? new Clima.Lugar { Nome = cfg.ClimaNome, Lat = cfg.ClimaLat, Lon = cfg.ClimaLon } : null);
             tablet.AlertaCpu = cfg.TabletAlertaCpu; tablet.AlertaGpu = cfg.TabletAlertaGpu;
             tablet.Configurar(cfg.Tablet, cfg.TabletIp);
+        }
+
+        void EscolherClima()
+        {
+            using (var f = new EscolherCidade(cfg.ClimaNome))
+            {
+                if (f.ShowDialog() != DialogResult.OK || f.Lugar == null) return;
+                cfg.ClimaNome = f.Lugar.Nome; cfg.ClimaLat = f.Lugar.Lat; cfg.ClimaLon = f.Lugar.Lon;
+                cfg.Salvar();
+                ConfigurarTablet();
+            }
         }
 
         void Parear()
@@ -230,6 +246,7 @@ namespace MonitorDesempenho
             miVisivel.Checked = cfg.Visivel;
             miMover.Checked = !cfg.Travado;
             miOsd.Checked = cfg.OsdRtss;
+            miIniciar.Checked = cfg.IniciarComWindows;
             miOsd.Enabled = hub.Rtss.Ativa || cfg.OsdRtss;
             miTablet.Checked = cfg.Tablet;
             miParear.Enabled = cfg.Tablet;
