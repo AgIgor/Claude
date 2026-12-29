@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     static final String[][] PRESETS = {
             { "Klipper oficial (Klipper3d)", "https://github.com/Klipper3d/klipper.git", "master" },
             { "Kalico (fork, ex-Danger Klipper)", "https://github.com/KalicoCrew/kalico.git", "main" },
+            { "Ender 3 V3 SE com PRTouch (fork jpcurti)", "https://github.com/jpcurti/ender3-v3-se-klipper-with-display.git", "master" },
             { "Outro fork (digite a URL)", "", "" },
     };
 

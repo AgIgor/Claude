@@ -101,7 +101,7 @@ configs() {
 
 atualizar() {
     passo "Atualizando Klipper"
-    cd /root/klipper && git pull --ff-only
+    cd /root/klipper && git checkout -- klippy/extras/prtouch.py klippy/extras/hx711s.py 2>/dev/null; git pull --ff-only
     klipper_env
     passo "Atualizando Moonraker"
     cd /root/moonraker && git pull --ff-only

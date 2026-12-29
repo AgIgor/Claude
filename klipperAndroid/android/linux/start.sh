@@ -15,6 +15,9 @@ for sp in /root/klippy-env/lib/python3*/site-packages /root/moonraker-env/lib/py
     echo "import khfix" > "$sp/kh.pth"
 done
 
+# Correção do PRTOUCH_PROBE_ZOFFSET do fork jpcurti (ver patch_prtouch.py); sem efeito em outros Klippers.
+python3 $KH/patch_prtouch.py /root/klipper/klippy/extras/prtouch.py
+
 sempre() {
     nome=$1
     shift
